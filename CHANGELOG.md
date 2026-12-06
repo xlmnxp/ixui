@@ -1,5 +1,11 @@
 # Changelog
 
+## 26.12.0-alpha (2026-12-06)
+
+### Bug fixes
+
+- **wizard:** attach managed networks by name so macvlan instances can be created (8730ddb)
+
 ## 26.11.8-alpha (2026-11-20)
 
 ### Bug fixes
