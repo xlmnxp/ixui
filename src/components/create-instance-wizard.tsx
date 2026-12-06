@@ -16,6 +16,7 @@ import { ALL_PROJECTS } from "../api/client";
 import { useStore } from "../state/store";
 import { toast } from "./toast";
 import { validateInstanceName } from "../lib/instance-name";
+import { nicDeviceForNetwork } from "../lib/nic";
 import type { Profile, Network } from "../api/types";
 
 export interface CreateInstanceWizardProps {
@@ -95,8 +96,9 @@ export function CreateInstanceWizard({ open, onClose, targetMember }: CreateInst
       const config: Record<string, string> = {};
       if (memory.trim()) config[LIMIT_KEYS.memory] = memory.trim();
       if (cpu.trim()) config[LIMIT_KEYS.cpu] = cpu.trim();
+      const selectedNetwork = networkList.find((n) => n.name === network);
       const devices: Record<string, Record<string, string>> | undefined = network
-        ? { eth0: { type: "nic", nictype: "bridged", parent: network } }
+        ? { eth0: selectedNetwork ? nicDeviceForNetwork(selectedNetwork) : { type: "nic", network } }
         : undefined;
       const source = picked.fingerprint
         ? { type: "image" as const, fingerprint: picked.fingerprint }

@@ -13,7 +13,10 @@ vi.mock("../api", () => ({
   infraApi: {
     listImages: vi.fn().mockResolvedValue([{ fingerprint: "f1", filename: "f1.img", description: "Ubuntu 24.04", public: true, created_at: "t", size: 100, type: "container", properties: {} }]),
     listProfiles: vi.fn().mockResolvedValue([{ name: "default", description: "", config: {}, devices: {} }]),
-    listNetworks: vi.fn().mockResolvedValue([{ name: "br0", description: "", type: "bridge", managed: true, used_by: [], status: "Created" }]),
+    listNetworks: vi.fn().mockResolvedValue([
+      { name: "br0", description: "", type: "bridge", managed: true, used_by: [], status: "Created" },
+      { name: "macvlan", description: "", type: "macvlan", managed: true, used_by: [], status: "Created" },
+    ]),
     pullImage: vi.fn().mockResolvedValue(null),
   },
   api: { get: vi.fn() },
@@ -86,6 +89,31 @@ describe("CreateInstanceWizard", () => {
     await user.clear(screen.getByTestId("wizard-name"));
     await user.type(screen.getByTestId("wizard-name"), "web1");
     expect(screen.getByTestId("step-next")).toBeEnabled();
+  });
+
+  it("attaches a managed macvlan network by name, not as a bridged parent", async () => {
+    const user = userEvent.setup();
+    const { instancesApi, operationsApi } = await import("../api");
+    render(<CreateInstanceWizard open onClose={() => {}} />);
+    await goToStage2(user);
+    await user.click(await screen.findByTestId("picker-row-ubuntu/24.04/cloud/amd64"));
+    await user.click(screen.getByTestId("step-next")); // Configuration
+    await user.selectOptions(await screen.findByTestId("wizard-network"), "macvlan");
+    await user.click(screen.getByTestId("step-next")); // Review
+    await user.click(screen.getByTestId("step-submit"));
+
+    await waitFor(() =>
+      expect(instancesApi.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          // incusd derives the NIC type from the network; nictype=bridged + parent=macvlan
+          // is rejected with "Specified network must be of type bridge".
+          devices: { eth0: { type: "nic", network: "macvlan" } },
+        }),
+        undefined,
+        "default"
+      )
+    );
+    expect(operationsApi.wait).not.toHaveBeenCalled();
   });
 
   it("creates from a remote image alias without pre-pulling", async () => {
