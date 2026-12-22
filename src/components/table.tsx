@@ -103,12 +103,18 @@ export function Table<T>({
               <th
                 key={col.key}
                 data-testid={`th-${col.key}`}
+                aria-sort={!col.sortValue ? undefined : sortCol !== col.key ? "none" : sortDir === "asc" ? "ascending" : "descending"}
                 onClick={() => headerClick(col)}
                 className={`px-2 py-1 ${stickyHeader ? "sticky z-[5] border-b border-border bg-surface-700" : ""} ${col.align === "right" ? "text-right" : ""} ${col.sortValue ? "cursor-pointer select-none hover:text-text-primary" : ""}`}
                 style={stickyHeader ? { top: stickyHeaderOffset, width: col.width } : { width: col.width }}
               >
-                {col.header}
-                {sortCol === col.key ? (sortDir === "asc" ? <ChevronUp size={12} className="inline" /> : <ChevronDown size={12} className="inline" />) : null}
+                {col.sortValue ? (
+                  // The click bubbles to the header cell, so the whole cell stays clickable.
+                  <button type="button" className="rounded font-[inherit] focus-visible:outline-2 focus-visible:outline-accent-400">
+                    {col.header}
+                    {sortCol === col.key ? (sortDir === "asc" ? <ChevronUp size={12} className="inline" aria-hidden /> : <ChevronDown size={12} className="inline" aria-hidden />) : null}
+                  </button>
+                ) : col.header}
               </th>
             ))}
           </tr>

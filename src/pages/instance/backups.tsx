@@ -12,6 +12,7 @@ import { Switch } from "../../components/switch";
 import { EmptyState } from "../../components/empty-state";
 import { Loading } from "../../components/loading";
 import { toast } from "../../components/toast";
+import { waitForResult } from "../../lib/operation-result";
 
 export interface BackupsTabProps {
   instanceName: string;
@@ -97,7 +98,7 @@ export function BackupsTab({ instanceName, project, registerActions }: BackupsTa
   const remove = async () => {
     if (!deleteTarget) return;
     try {
-      await backupsApi.delete(instanceName, deleteTarget, project);
+      await waitForResult(await backupsApi.delete(instanceName, deleteTarget, project), "Delete failed");
       toast("success", `Deleted backup ${deleteTarget}`);
       setDeleteTarget(null);
       refresh();

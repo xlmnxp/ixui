@@ -118,3 +118,19 @@ describe("Table persistKey", () => {
     window.localStorage.clear();
   });
 });
+
+describe("Table keyboard and assistive tech", () => {
+  it("sorts from the keyboard and announces the direction", async () => {
+    const user = userEvent.setup();
+    render(<Table columns={columns} rows={rows} rowKey={(r) => r.name} />);
+    const header = screen.getByTestId("th-name");
+    expect(header).toHaveAttribute("aria-sort", "none");
+    screen.getByRole("button", { name: "Name" }).focus();
+    await user.keyboard("{Enter}");
+    expect(header).toHaveAttribute("aria-sort", "ascending");
+    expect(screen.getAllByTestId("row")[0]).toHaveTextContent("db1");
+    await user.keyboard("{Enter}");
+    expect(header).toHaveAttribute("aria-sort", "descending");
+    expect(screen.getByTestId("th-status")).not.toHaveAttribute("aria-sort");
+  });
+});

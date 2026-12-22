@@ -6,6 +6,7 @@ export interface ServerInfo {
     server: string;
     server_version: string;
     project: string;
+    server_clustered?: boolean;
     /** Architectures this server can run (e.g. ["x86_64", "i686"]). */
     architectures?: string[];
     /** Storage drivers the server supports, when reported. */
@@ -112,6 +113,8 @@ export interface StoragePool {
   driver: string;
   status: string;
   used_by: string[];
+  /** Members the pool exists on ("none" on a standalone server). */
+  locations?: string[];
 }
 
 export interface StorageVolume {
@@ -122,6 +125,7 @@ export interface StorageVolume {
 }
 
 export interface StorageVolumeDetail extends StorageVolume {
+  description?: string;
   config: Record<string, string>;
   created_at: string;
   used_by?: string[];

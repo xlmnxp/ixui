@@ -15,6 +15,8 @@ import { Window } from "../components/window";
 import { PageBar } from "../components/page-bar";
 import type { BarState } from "../components/page-bar";
 import { toast } from "../components/toast";
+import { waitForResult } from "../lib/operation-result";
+import { deleteEach } from "../lib/bulk-delete";
 import { formatBytes } from "../lib/format";
 
 export function ImagesPage({ registerBar }: { registerBar?: (bar: BarState | null) => void } = {}) {
@@ -52,7 +54,7 @@ export function ImagesPage({ registerBar }: { registerBar?: (bar: BarState | nul
   const remove = async () => {
     if (!deleteTarget) return;
     try {
-      await infraApi.deleteImage(deleteTarget.fingerprint);
+      await waitForResult(await infraApi.deleteImage(deleteTarget.fingerprint), "Delete failed");
       toast("success", "Image deleted");
       setDeleteTarget(null);
       refresh();
@@ -64,14 +66,12 @@ export function ImagesPage({ registerBar }: { registerBar?: (bar: BarState | nul
   const removeMany = async () => {
     setDeletingMany(true);
     try {
-      await Promise.all(selectedKeys.map((fp) => infraApi.deleteImage(fp)));
-      toast("success", `Deleted ${selectedKeys.length} image(s)`);
-      setSelectedKeys([]);
-      setDeleteManyOpen(false);
+      const left = await deleteEach("image", selectedKeys, (key) => infraApi.deleteImage(key), (fp) => fp.slice(0, 12));
+      setSelectedKeys(left);
       refresh();
-    } catch (err) {
-      toast("danger", err instanceof Error ? err.message : "Delete failed");
+    } finally {
       setDeletingMany(false);
+      setDeleteManyOpen(false);
     }
   };
 

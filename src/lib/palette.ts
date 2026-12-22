@@ -65,6 +65,8 @@ export interface PaletteDeps {
   openTerminal: (instance: Instance) => void;
   openConsole: (instance: Instance) => void;
   createInstance: () => void;
+  /** The identities API is not part of every server. */
+  showIdentities: boolean;
 }
 
 export const PAGES: { label: string; to: string; icon: PaletteIcon }[] = [
@@ -85,6 +87,7 @@ export const PAGES: { label: string; to: string; icon: PaletteIcon }[] = [
   { label: "Certificates", to: "/certificates", icon: "certificates" },
   { label: "Identities & groups", to: "/identities", icon: "identities" },
   { label: "Settings", to: "/settings", icon: "settings" },
+  { label: "Component gallery", to: "/gallery", icon: "images" },
 ];
 
 export function buildCommands(d: PaletteDeps): PaletteCommand[] {
@@ -92,6 +95,7 @@ export function buildCommands(d: PaletteDeps): PaletteCommand[] {
     { id: "action-create", group: "Actions", label: "Create instance", icon: "create", run: d.createInstance },
   ];
   for (const page of PAGES) {
+    if (page.to === "/identities" && !d.showIdentities) continue;
     cmds.push({ id: `page-${page.to}`, group: "Go to", label: page.label, icon: page.icon, run: () => d.navigate(page.to) });
   }
   for (const p of d.projects) {
@@ -107,7 +111,7 @@ export function buildCommands(d: PaletteDeps): PaletteCommand[] {
       label: i.name,
       hint,
       instance: i,
-      run: () => d.navigate(`/instances/${encodeURIComponent(i.name)}`),
+      run: () => d.navigate(`/instances/${encodeURIComponent(i.name)}?project=${encodeURIComponent(i.project)}`),
     });
     cmds.push({ id: `terminal-${key}`, group: "Actions", label: `Open terminal: ${i.name}`, icon: "terminal", hint: i.project, run: () => d.openTerminal(i) });
     cmds.push({ id: `console-${key}`, group: "Actions", label: `Open console: ${i.name}`, icon: "console", hint: i.project, run: () => d.openConsole(i) });

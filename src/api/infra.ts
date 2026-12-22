@@ -10,7 +10,7 @@ export class InfraApi {
     return this.client.list<Image>("/images", projectListParam());
   }
 
-  deleteImage(fingerprint: string): Promise<void> {
+  deleteImage(fingerprint: string): Promise<OpResponse> {
     return this.client.delete(`/images/${fingerprint}${projectQuery()}`);
   }
 

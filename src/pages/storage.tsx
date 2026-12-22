@@ -16,6 +16,7 @@ import { PageBar } from "../components/page-bar";
 import { Window } from "../components/window";
 import type { BarState } from "../components/page-bar";
 import { toast } from "../components/toast";
+import { deleteEach } from "../lib/bulk-delete";
 import { waitForResult } from "../lib/operation-result";
 
 interface VolumeRef {
@@ -64,7 +65,7 @@ export function StoragePage({ registerBar }: { registerBar?: (bar: BarState | nu
   const [volumeError, setVolumeError] = useState("");
 
   const [editTarget, setEditTarget] = useState<VolumeRef | null>(null);
-  const [editContentType, setEditContentType] = useState("");
+  const [editDescription, setEditDescription] = useState("");
   const [editConfig, setEditConfig] = useState<Record<string, string>>({});
 
   const [resizeTarget, setResizeTarget] = useState<(VolumeRef & { currentSize: string }) | null>(null);
@@ -211,15 +212,13 @@ export function StoragePage({ registerBar }: { registerBar?: (bar: BarState | nu
   const removeMany = async () => {
     setDeletingMany(true);
     try {
-      await Promise.all(selectedKeys.map((poolName) => infraApi.deletePool(poolName)));
-      toast("success", `Deleted ${selectedKeys.length} pool(s)`);
-      if (volumesWindowPool && selectedKeys.includes(volumesWindowPool)) setVolumesWindowPool(null);
-      setSelectedKeys([]);
-      setDeleteManyOpen(false);
+      const left = await deleteEach("pool", selectedKeys, (key) => infraApi.deletePool(key));
+      if (volumesWindowPool && selectedKeys.includes(volumesWindowPool) && !left.includes(volumesWindowPool)) setVolumesWindowPool(null);
+      setSelectedKeys(left);
       refresh();
-    } catch (err) {
-      toast("danger", err instanceof Error ? err.message : "Delete failed");
+    } finally {
       setDeletingMany(false);
+      setDeleteManyOpen(false);
     }
   };
 
@@ -243,7 +242,7 @@ export function StoragePage({ registerBar }: { registerBar?: (bar: BarState | nu
     if (volumeSize.trim()) config.size = volumeSize.trim();
     setBusy(true);
     try {
-      await volumesApi.create(volumeCreatePool, { name: trimmed, type: "custom", content_type: volumeContentType, config });
+      await waitForResult(await volumesApi.create(volumeCreatePool, { name: trimmed, type: "custom", content_type: volumeContentType, config }), "Create failed");
       toast("success", `Volume ${trimmed} created`);
       setVolumeCreatePool(null);
       await refreshVolumes(volumeCreatePool);
@@ -258,7 +257,7 @@ export function StoragePage({ registerBar }: { registerBar?: (bar: BarState | nu
     try {
       const detail = await volumesApi.get(ref.pool, ref.type, ref.name);
       setEditTarget(ref);
-      setEditContentType(detail.content_type);
+      setEditDescription(detail.description ?? "");
       setEditConfig(detail.config);
     } catch (err) {
       toast("danger", err instanceof Error ? err.message : "Load failed");
@@ -269,7 +268,7 @@ export function StoragePage({ registerBar }: { registerBar?: (bar: BarState | nu
     if (!editTarget) return;
     setBusy(true);
     try {
-      await volumesApi.update(editTarget.pool, editTarget.type, editTarget.name, { content_type: editContentType, config: editConfig });
+      await volumesApi.update(editTarget.pool, editTarget.type, editTarget.name, { description: editDescription, config: editConfig });
       toast("success", `Volume ${editTarget.name} saved`);
       setEditTarget(null);
       await refreshVolumes(editTarget.pool);
@@ -305,7 +304,7 @@ export function StoragePage({ registerBar }: { registerBar?: (bar: BarState | nu
     }
     setBusy(true);
     try {
-      await volumesApi.resize(resizeTarget.pool, resizeTarget.type, resizeTarget.name, resizeSize.trim());
+      await waitForResult(await volumesApi.resize(resizeTarget.pool, resizeTarget.type, resizeTarget.name, resizeSize.trim()), "Resize failed");
       toast("success", `Volume ${resizeTarget.name} resized`);
       setResizeTarget(null);
       await refreshVolumes(resizeTarget.pool);
@@ -335,7 +334,7 @@ export function StoragePage({ registerBar }: { registerBar?: (bar: BarState | nu
     }
     setBusy(true);
     try {
-      await volumesApi.rename(renameTarget.pool, renameTarget.type, renameTarget.name, trimmed);
+      await waitForResult(await volumesApi.rename(renameTarget.pool, renameTarget.type, renameTarget.name, trimmed), "Rename failed");
       toast("success", `Volume ${renameTarget.name} renamed to ${trimmed}`);
       setRenameTarget(null);
       await refreshVolumes(renameTarget.pool);
@@ -350,7 +349,7 @@ export function StoragePage({ registerBar }: { registerBar?: (bar: BarState | nu
     if (!deleteVolumeTarget) return;
     const target = deleteVolumeTarget;
     try {
-      await volumesApi.delete(target.pool, target.type, target.name);
+      await waitForResult(await volumesApi.delete(target.pool, target.type, target.name), "Delete failed");
       toast("success", `Volume ${target.name} deleted`);
       setDeleteVolumeTarget(null);
       await refreshVolumes(target.pool);
@@ -385,7 +384,7 @@ export function StoragePage({ registerBar }: { registerBar?: (bar: BarState | nu
     }
     setBusy(true);
     try {
-      await volumesApi.createSnapshot(snapCreateTarget.pool, snapCreateTarget.type, snapCreateTarget.name, trimmed);
+      await waitForResult(await volumesApi.createSnapshot(snapCreateTarget.pool, snapCreateTarget.type, snapCreateTarget.name, trimmed), "Create failed");
       toast("success", `Snapshot ${trimmed} created`);
       setSnapCreateTarget(null);
       setSnapName("");
@@ -402,7 +401,7 @@ export function StoragePage({ registerBar }: { registerBar?: (bar: BarState | nu
     if (!snapRestoreTarget) return;
     const target = snapRestoreTarget;
     try {
-      await volumesApi.restoreSnapshot(target.pool, target.type, target.name, target.snap);
+      await waitForResult(await volumesApi.restoreSnapshot(target.pool, target.type, target.name, target.snap), "Restore failed");
       toast("success", `Volume ${target.name} restored from ${target.snap}`);
       setSnapRestoreTarget(null);
     } catch (err) {
@@ -414,7 +413,7 @@ export function StoragePage({ registerBar }: { registerBar?: (bar: BarState | nu
     if (!snapDeleteTarget) return;
     const target = snapDeleteTarget;
     try {
-      await volumesApi.deleteSnapshot(target.pool, target.type, target.name, target.snap);
+      await waitForResult(await volumesApi.deleteSnapshot(target.pool, target.type, target.name, target.snap), "Delete failed");
       toast("success", `Snapshot ${target.snap} deleted`);
       setSnapDeleteTarget(null);
       const list = await volumesApi.listSnapshots(target.pool, target.type, target.name);
@@ -464,8 +463,7 @@ export function StoragePage({ registerBar }: { registerBar?: (bar: BarState | nu
     const isoName = base.trim() || "iso";
     setBusy(true);
     try {
-      await volumesApi.create(isoPool, { name: isoName, type: "iso", content_type: "iso" });
-      await volumesApi.uploadIso(isoPool, isoName, isoFile);
+      await waitForResult(await volumesApi.uploadIso(isoPool, isoName, isoFile), "Import failed");
       toast("success", `ISO ${isoName} imported into ${isoPool}`);
       setIsoOpen(false);
       setIsoFile(null);
@@ -704,11 +702,7 @@ export function StoragePage({ registerBar }: { registerBar?: (bar: BarState | nu
         </>
       }>
         <div className="space-y-3">
-          <Select label="Content type" name="volume-edit-content-type" data-testid="volume-edit-content-type" value={editContentType} onChange={(e) => setEditContentType(e.target.value)}>
-            <option value="filesystem">filesystem</option>
-            <option value="block">block</option>
-            <option value="iso">iso</option>
-          </Select>
+          <Input label="Description" name="volume-edit-description" data-testid="volume-edit-description" value={editDescription} onChange={(e) => setEditDescription(e.target.value)} />
           <KeyValueEditor values={editConfig} onChange={setEditConfig} dataTestId="volume-edit-config" />
         </div>
       </Dialog>

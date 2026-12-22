@@ -5,7 +5,7 @@ export type OpResponse = AsyncResponse | SyncResponse | null;
 
 export interface CreateVolumeBody {
   name: string;
-  type: "custom" | "iso" | "image";
+  type: "custom";
   content_type?: string;
   config?: Record<string, string>;
 }
@@ -29,20 +29,24 @@ export class VolumesApi {
     return this.client.put(`/storage-pools/${pool}/volumes/${type}/${name}${projectQuery()}`, body);
   }
 
-  delete(pool: string, type: string, name: string): Promise<void> {
+  delete(pool: string, type: string, name: string): Promise<OpResponse> {
     return this.client.delete(`/storage-pools/${pool}/volumes/${type}/${name}${projectQuery()}`);
   }
 
-  resize(pool: string, type: string, name: string, size: string): Promise<OpResponse> {
-    return this.client.put(`/storage-pools/${pool}/volumes/${type}/${name}${projectQuery()}`, { size });
+  /** PUT replaces the whole volume configuration, so the current settings are sent back with the new size. */
+  async resize(pool: string, type: string, name: string, size: string): Promise<OpResponse> {
+    const current = await this.get(pool, type, name);
+    return this.update(pool, type, name, { description: current.description ?? "", config: { ...current.config, size } });
   }
 
   rename(pool: string, type: string, name: string, newName: string): Promise<OpResponse> {
     return this.client.post(`/storage-pools/${pool}/volumes/${type}/${name}${projectQuery()}`, { name: newName });
   }
 
-  listSnapshots(pool: string, type: string, name: string): Promise<StorageVolumeDetail[]> {
-    return this.client.list<StorageVolumeDetail>(`/storage-pools/${pool}/volumes/${type}/${name}/snapshots`, { project: currentProject() });
+  async listSnapshots(pool: string, type: string, name: string): Promise<StorageVolumeDetail[]> {
+    const list = await this.client.list<StorageVolumeDetail>(`/storage-pools/${pool}/volumes/${type}/${name}/snapshots`, { project: currentProject() });
+    // The daemon names them "volume/snapshot", but every snapshot URL takes the last part only.
+    return list.map((s) => ({ ...s, name: s.name.slice(s.name.lastIndexOf("/") + 1) }));
   }
 
   createSnapshot(pool: string, type: string, name: string, snapName: string): Promise<OpResponse> {
@@ -51,7 +55,7 @@ export class VolumesApi {
     });
   }
 
-  deleteSnapshot(pool: string, type: string, name: string, snap: string): Promise<void> {
+  deleteSnapshot(pool: string, type: string, name: string, snap: string): Promise<OpResponse> {
     return this.client.delete(`/storage-pools/${pool}/volumes/${type}/${name}/snapshots/${snap}${projectQuery()}`);
   }
 
@@ -61,6 +65,7 @@ export class VolumesApi {
     });
   }
 
+  /** Creates the volume from the file; it must not exist yet. */
   uploadIso(pool: string, name: string, file: Blob): Promise<OpResponse> {
     return this.client.postRaw(
       `/storage-pools/${pool}/volumes${projectQuery()}`,

@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { StoragePage } from "./storage";
+import { Toaster } from "../components/toast";
 
 vi.mock("../api", () => ({
   infraApi: {
@@ -27,6 +28,7 @@ vi.mock("../api", () => ({
     restoreSnapshot: vi.fn().mockResolvedValue(null),
     uploadIso: vi.fn().mockResolvedValue(null),
   },
+  operationsApi: { wait: vi.fn().mockResolvedValue({ status: "Success" }) },
   instancesApi: {
     list: vi.fn().mockResolvedValue([
       { name: "vm1", type: "virtual-machine", status: "Running", description: "", created_at: "", last_used_at: "", config: {}, devices: { nic0: { type: "nic" } }, profiles: [], project: "default", ephemeral: false },
@@ -216,9 +218,34 @@ describe("StoragePage", () => {
     const file = new File(["iso-bytes"], "ubuntu.iso", { type: "application/octet-stream" });
     await user.upload(screen.getByTestId("iso-file"), file);
     await user.click(screen.getByTestId("iso-import-submit"));
-    await waitFor(() =>
-      expect(volumesApi.create).toHaveBeenCalledWith("fast", { name: "ubuntu", type: "iso", content_type: "iso" })
-    );
     await waitFor(() => expect(volumesApi.uploadIso).toHaveBeenCalledWith("fast", "ubuntu", file));
+    // The upload creates the volume; incusd rejects creating one of type "iso" first.
+    expect(volumesApi.create).not.toHaveBeenCalled();
+  });
+
+  it("reports a failed background snapshot instead of success", async () => {
+    const user = userEvent.setup();
+    const { volumesApi, operationsApi } = await import("../api");
+    vi.mocked(volumesApi.createSnapshot).mockResolvedValueOnce({ type: "async", operation: "/1.0/operations/x" } as never);
+    vi.mocked(operationsApi.wait).mockResolvedValueOnce({ status: "Failure", err: "no space left" } as never);
+    render(<><StoragePage /><Toaster /></>);
+    await openVolumes(user);
+    await user.click(screen.getByTestId("volume-snapshots-db1"));
+    await user.click(await screen.findByTestId("snapshot-create-db1"));
+    await user.type(await screen.findByTestId("snapshot-name"), "s9");
+    await user.click(screen.getByTestId("snapshot-create-submit"));
+    expect(await screen.findByText("no space left")).toBeInTheDocument();
+    expect(screen.queryByText("Snapshot s9 created")).not.toBeInTheDocument();
+  });
+
+  it("editing a volume keeps its description", async () => {
+    const user = userEvent.setup();
+    const { volumesApi } = await import("../api");
+    vi.mocked(volumesApi.get).mockResolvedValueOnce({ name: "db1", type: "custom", content_type: "filesystem", description: "db data", config: { size: "10GB" }, created_at: "" });
+    render(<StoragePage />);
+    await openVolumes(user);
+    await user.click(screen.getByTestId("volume-edit-db1"));
+    await user.click(await screen.findByTestId("volume-edit-save"));
+    await waitFor(() => expect(volumesApi.update).toHaveBeenCalledWith("data", "custom", "db1", { description: "db data", config: { size: "10GB" } }));
   });
 });

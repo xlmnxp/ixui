@@ -91,6 +91,7 @@ interface SendOptions {
   method: string;
   body?: BodyInit;
   headers?: Record<string, string>;
+  /** 0 waits as long as it takes. */
   timeoutMs?: number;
 }
 
@@ -106,7 +107,7 @@ export class ApiClient {
   private async send<T>(path: string, options: SendOptions): Promise<T> {
     const controller = new AbortController();
     const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
-    const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+    const timer = timeoutMs > 0 ? window.setTimeout(() => controller.abort(), timeoutMs) : undefined;
     try {
       const res = await fetch(`${this.basePath}${path}`, {
         method: options.method,
@@ -196,10 +197,12 @@ export class ApiClient {
     return this.request<T>("POST", path, body);
   }
 
+  /** File upload. No time limit: a large ISO or backup takes far longer than an API call. */
   postRaw<T>(path: string, body: BodyInit, headers?: Record<string, string>): Promise<T> {
     return this.send<T>(path, {
       method: "POST",
       body,
+      timeoutMs: 0,
       headers: headers ?? { "Content-Type": "application/octet-stream" },
     });
   }
@@ -212,6 +215,7 @@ export class ApiClient {
     return this.send<T>(path, {
       method: "PUT",
       body,
+      timeoutMs: 0,
       headers: headers ?? { "Content-Type": "application/octet-stream" },
     });
   }

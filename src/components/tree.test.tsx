@@ -112,3 +112,41 @@ describe("Tree keyboard navigation", () => {
     expect(document.activeElement).toBe(rows()[0]);
   });
 });
+
+describe("Tree focus and links", () => {
+  const onLink = vi.fn((e: { preventDefault: () => void }) => e.preventDefault());
+  const nodes = [
+    { id: "a", label: "A", children: [{ id: "a1", label: <a href="/a1?project=dev" tabIndex={-1} onClick={onLink}>A1</a> }] },
+    { id: "b", label: "B" },
+  ];
+  const stops = () => [...document.querySelectorAll<HTMLElement>("[data-tree-row]")].filter((r) => r.tabIndex === 0).map((r) => r.textContent);
+  beforeEach(() => { onLink.mockClear(); });
+
+  it("is a single Tab stop that follows focus", async () => {
+    render(<><Tree nodes={nodes} selectedId="b" /><button>after</button></>);
+    expect(stops()).toEqual(["B"]);
+    await userEvent.tab();
+    await userEvent.keyboard("{Home}");
+    expect(stops()).toEqual(["A"]);
+    await userEvent.tab();
+    expect(screen.getByText("after")).toHaveFocus();
+  });
+
+  it("keeps a Tab stop when the focused row is collapsed away", async () => {
+    render(<Tree nodes={nodes} selectedId="a1" />);
+    expect(stops()).toEqual(["A1"]);
+    await userEvent.click(screen.getByTestId("tree-toggle-a"));
+    expect(stops()).toEqual(["A"]);
+  });
+
+  it("follows the row's own link once, whether clicked or activated by keyboard", async () => {
+    const onSelect = vi.fn();
+    render(<Tree nodes={nodes} onSelect={onSelect} />);
+    await userEvent.click(screen.getByText("A1"));
+    expect(onLink).toHaveBeenCalledTimes(1);
+    screen.getByText("A1").closest<HTMLElement>("[data-tree-row]")!.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(onLink).toHaveBeenCalledTimes(2);
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+});
