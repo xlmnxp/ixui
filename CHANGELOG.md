@@ -1,5 +1,11 @@
 # Changelog
 
+## 26.12.5-alpha (2026-12-22)
+
+### Bug fixes
+
+- ask before Back or Forward discards unsaved changes (0d4e854)
+
 ## 26.12.4-alpha (2026-12-22)
 
 ### Bug fixes
