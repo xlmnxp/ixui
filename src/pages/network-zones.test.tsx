@@ -53,7 +53,7 @@ describe("network zones & address sets pages", () => {
     await user.click(screen.getByTestId("step-next"));
     expect(screen.getByTestId("review-list")).toHaveTextContent("new.zone");
     await user.click(screen.getByTestId("step-submit"));
-    await waitFor(() => expect(networkExtrasApi.createZone).toHaveBeenCalledWith({ name: "new.zone", description: "", config: {} }));
+    await waitFor(() => expect(networkExtrasApi.createZone).toHaveBeenCalledWith({ name: "new.zone", description: "", config: {} }, "default"));
   });
 
   it("edits an address set's addresses, one per line", async () => {
@@ -68,7 +68,7 @@ describe("network zones & address sets pages", () => {
     await user.click(screen.getByTestId("step-tab-review"));
     await user.click(screen.getByTestId("step-submit"));
     await waitFor(() =>
-      expect(networkExtrasApi.updateAddressSet).toHaveBeenCalledWith("office", { description: "", addresses: ["192.168.0.0/16", "fd00::/8"] }),
+      expect(networkExtrasApi.updateAddressSet).toHaveBeenCalledWith("office", { description: "", addresses: ["192.168.0.0/16", "fd00::/8"] }, undefined),
     );
   });
 
@@ -93,7 +93,7 @@ describe("network zones & address sets pages", () => {
     expect(screen.getByTestId("kv-key-dns.nameservers")).toBeInTheDocument();
     await user.click(screen.getByTestId("step-tab-review"));
     await user.click(screen.getByTestId("step-submit"));
-    await waitFor(() => expect(networkExtrasApi.updateZone).toHaveBeenCalledWith("example.org", { description: "main", config: { "dns.nameservers": "ns1" } }));
+    await waitFor(() => expect(networkExtrasApi.updateZone).toHaveBeenCalledWith("example.org", { description: "main", config: { "dns.nameservers": "ns1" } }, undefined));
   });
 
   it("deletes after confirmation", async () => {
@@ -101,6 +101,6 @@ describe("network zones & address sets pages", () => {
     render(<NetworkZonesPage />);
     await user.click(await screen.findByTestId("zones-delete-example.org"));
     await user.click(screen.getByTestId("confirm-confirm"));
-    await waitFor(() => expect(networkExtrasApi.deleteZone).toHaveBeenCalledWith("example.org"));
+    await waitFor(() => expect(networkExtrasApi.deleteZone).toHaveBeenCalledWith("example.org", undefined));
   });
 });

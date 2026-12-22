@@ -24,8 +24,8 @@ export interface CreateInstanceBody {
 export class InstancesApi {
   constructor(private client: ApiClient) {}
 
-  list(): Promise<Instance[]> {
-    return this.client.list<Instance>("/instances", projectListParam());
+  list(project?: string): Promise<Instance[]> {
+    return this.client.list<Instance>("/instances", project !== undefined ? { project } : projectListParam());
   }
 
   get(name: string, project?: string): Promise<Instance> {

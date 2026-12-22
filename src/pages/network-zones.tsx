@@ -19,6 +19,8 @@ import { Loading } from "../components/loading";
 import { PageBar } from "../components/page-bar";
 import type { BarState } from "../components/page-bar";
 import { toast } from "../components/toast";
+import { useTargetProject } from "../components/use-target-project";
+import { projectColumns, scopedKey, useProjectScope } from "../lib/project-scope";
 
 type Kind = "zones" | "sets";
 type PageProps = { registerBar?: (bar: BarState | null) => void };
@@ -39,16 +41,18 @@ const COPY = {
 /** Both are project-scoped lists with the same create/edit/delete flow; `kind` picks the API and columns. */
 function NetworkObjectsPage({ kind, registerBar }: PageProps & { kind: Kind }) {
   const copy = COPY[kind];
+  const scope = useProjectScope();
+  const target = useTargetProject();
   const [items, setItems] = useState<(Zone | AddressSet)[]>([]);
   const [loading, setLoading] = useState(true);
   const [denied, setDenied] = useState(false);
-  const [editor, setEditor] = useState<{ existing: string | null } | null>(null);
+  const [editor, setEditor] = useState<{ existing: Zone | AddressSet | null } | null>(null);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [addresses, setAddresses] = useState("");
   const [config, setConfig] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
-  const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Zone | AddressSet | null>(null);
 
   const refresh = useCallback(() => {
     const load = kind === "zones" ? networkExtrasApi.listZones() : networkExtrasApi.listAddressSets();
@@ -72,7 +76,7 @@ function NetworkObjectsPage({ kind, registerBar }: PageProps & { kind: Kind }) {
   }, []);
 
   const openEdit = (obj: Zone | AddressSet) => {
-    setEditor({ existing: obj.name });
+    setEditor({ existing: obj });
     setName(obj.name);
     setDescription(obj.description);
     setAddresses("addresses" in obj ? obj.addresses.join("\n") : "");
@@ -85,14 +89,14 @@ function NetworkObjectsPage({ kind, registerBar }: PageProps & { kind: Kind }) {
     try {
       const desc = description.trim();
       if (kind === "zones") {
-        if (editor.existing) await networkExtrasApi.updateZone(editor.existing, { description: desc, config });
-        else await networkExtrasApi.createZone({ name: name.trim(), description: desc, config });
+        if (editor.existing) await networkExtrasApi.updateZone(editor.existing.name, { description: desc, config }, editor.existing.project);
+        else await networkExtrasApi.createZone({ name: name.trim(), description: desc, config }, target.project);
       } else if (editor.existing) {
-        await networkExtrasApi.updateAddressSet(editor.existing, { description: desc, addresses: splitLines(addresses) });
+        await networkExtrasApi.updateAddressSet(editor.existing.name, { description: desc, addresses: splitLines(addresses) }, editor.existing.project);
       } else {
-        await networkExtrasApi.createAddressSet({ name: name.trim(), description: desc, addresses: splitLines(addresses) });
+        await networkExtrasApi.createAddressSet({ name: name.trim(), description: desc, addresses: splitLines(addresses) }, target.project);
       }
-      toast("success", `${editor.existing ? "Saved" : "Created"} ${editor.existing ?? name.trim()}`);
+      toast("success", `${editor.existing ? "Saved" : "Created"} ${editor.existing?.name ?? name.trim()}`);
       setEditor(null);
       refresh();
     } catch (err) {
@@ -105,9 +109,9 @@ function NetworkObjectsPage({ kind, registerBar }: PageProps & { kind: Kind }) {
   const remove = async () => {
     if (!deleteTarget) return;
     try {
-      if (kind === "zones") await networkExtrasApi.deleteZone(deleteTarget);
-      else await networkExtrasApi.deleteAddressSet(deleteTarget);
-      toast("success", `Deleted ${deleteTarget}`);
+      if (kind === "zones") await networkExtrasApi.deleteZone(deleteTarget.name, deleteTarget.project);
+      else await networkExtrasApi.deleteAddressSet(deleteTarget.name, deleteTarget.project);
+      toast("success", `Deleted ${deleteTarget.name}`);
       setDeleteTarget(null);
       refresh();
     } catch (err) {
@@ -116,6 +120,7 @@ function NetworkObjectsPage({ kind, registerBar }: PageProps & { kind: Kind }) {
   };
 
   const columns: Column<Zone | AddressSet>[] = [
+    ...projectColumns<Zone | AddressSet>(scope),
     { key: "name", header: "Name", sortValue: (o) => o.name, render: (o) => <span className="font-medium">{o.name}</span> },
     { key: "description", header: "Description", render: (o) => o.description || "—" },
     ...(kind === "sets"
@@ -133,7 +138,7 @@ function NetworkObjectsPage({ kind, registerBar }: PageProps & { kind: Kind }) {
       render: (o) => (
         <div className="flex justify-end gap-1">
           <Button size="sm" variant="ghost" data-testid={`${copy.testPrefix}-edit-${o.name}`} onClick={() => openEdit(o)}><Pencil size={14} /> Edit</Button>
-          <Button size="sm" variant="ghost" data-testid={`${copy.testPrefix}-delete-${o.name}`} onClick={() => setDeleteTarget(o.name)}><Trash2 size={14} /> Delete</Button>
+          <Button size="sm" variant="ghost" data-testid={`${copy.testPrefix}-delete-${o.name}`} onClick={() => setDeleteTarget(o)}><Trash2 size={14} /> Delete</Button>
         </div>
       ),
     },
@@ -158,6 +163,7 @@ function NetworkObjectsPage({ kind, registerBar }: PageProps & { kind: Kind }) {
     invalid: name.trim() ? null : `Enter a ${copy.noun} name`,
     content: (
       <div className="space-y-3">
+        {editor?.existing ? null : target.field}
         <Input
           label={kind === "zones" ? "Zone name (DNS domain, e.g. example.org)" : "Name"}
           name="netobj-name"
@@ -242,7 +248,7 @@ function NetworkObjectsPage({ kind, registerBar }: PageProps & { kind: Kind }) {
       ) : items.length === 0 ? (
         <EmptyState title={copy.empty} />
       ) : (
-        <Table columns={columns} rows={items} rowKey={(o) => o.name} persistKey={kind === "zones" ? "zones" : "address-sets"} dataTestId={`${copy.testPrefix}-table`} />
+        <Table columns={columns} rows={items} rowKey={scopedKey} persistKey={kind === "zones" ? "zones" : "address-sets"} dataTestId={`${copy.testPrefix}-table`} />
       )}
 
       <StepDialog
@@ -261,7 +267,7 @@ function NetworkObjectsPage({ kind, registerBar }: PageProps & { kind: Kind }) {
       <ConfirmDialog
         open={deleteTarget !== null}
         title={`Delete ${copy.noun}`}
-        body={`Delete ${deleteTarget}? This cannot be undone.`}
+        body={`Delete ${deleteTarget?.name}${scope.inProject(deleteTarget?.project)}? This cannot be undone.`}
         confirmLabel="Delete"
         tone="danger"
         onConfirm={remove}

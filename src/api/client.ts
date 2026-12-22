@@ -13,9 +13,24 @@ export function currentProject(): string | undefined {
   return project === ALL_PROJECTS ? undefined : project;
 }
 
-export function projectQuery(): string {
-  const project = currentProject();
+/**
+ * Query for one resource. In all-projects mode pass the project the resource
+ * reports, because without a project the daemon assumes "default" and could act
+ * on something else with the same name. A selected project always wins.
+ */
+export function projectQuery(owner?: string): string {
+  const project = currentProject() ?? owner;
   return project === undefined ? "" : `?project=${encodeURIComponent(project)}`;
+}
+
+/** Query for a project the user picked, whatever project is selected. */
+export function chosenProjectQuery(project?: string): string {
+  return project === undefined ? projectQuery() : `?project=${encodeURIComponent(project)}`;
+}
+
+/** List options for things that belong to one resource, e.g. the leases of a network. */
+export function ownerListParam(owner?: string): { project?: string } {
+  return { project: currentProject() ?? owner };
 }
 
 // One name can exist in several projects (e.g. "web1" in dev and prod), so the

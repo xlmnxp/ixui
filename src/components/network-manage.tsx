@@ -14,6 +14,7 @@ import type { Column } from "./table";
 import { Tabs } from "./tabs";
 import { NetworkLinksPanel } from "./network-links";
 import { toast } from "./toast";
+import { useProjectScope } from "../lib/project-scope";
 import { Window } from "./window";
 
 type Tab = "settings" | "leases" | "forwards" | "lbs" | "peers";
@@ -34,6 +35,7 @@ export interface NetworkManageWindowProps {
 
 /** Everything about one network in a single window: settings, leases and forwards. */
 export function NetworkManageWindow({ network, onClose, onChanged }: NetworkManageWindowProps) {
+  const scope = useProjectScope();
   const [tab, setTab] = useState<Tab>("settings");
   const [description, setDescription] = useState("");
   const [config, setConfig] = useState<Record<string, string>>({});
@@ -50,6 +52,7 @@ export function NetworkManageWindow({ network, onClose, onChanged }: NetworkMana
   const [aclOptions, setAclOptions] = useState<Record<string, string[]>>({});
 
   const name = network?.name ?? "";
+  const owner = network?.project;
   const managed = network?.managed ?? false;
   const ipv4 = network ? prefix(network, "ipv4") : undefined;
   const ipv6 = network ? prefix(network, "ipv6") : undefined;
@@ -59,9 +62,9 @@ export function NetworkManageWindow({ network, onClose, onChanged }: NetworkMana
     setLoading(true);
     try {
       const [fresh, l, f] = await Promise.all([
-        infraApi.getNetwork(name),
-        networkExtrasApi.listLeases(name).catch(() => []),
-        networkExtrasApi.listForwards(name).catch(() => []),
+        infraApi.getNetwork(name, owner),
+        networkExtrasApi.listLeases(name, owner).catch(() => []),
+        networkExtrasApi.listForwards(name, owner).catch(() => []),
       ]);
       setDescription(fresh.description ?? "");
       setConfig(fresh.config ?? {});
@@ -73,7 +76,7 @@ export function NetworkManageWindow({ network, onClose, onChanged }: NetworkMana
     } finally {
       setLoading(false);
     }
-  }, [name]);
+  }, [name, owner]);
 
   useEffect(() => {
     if (!network) return;
@@ -85,10 +88,10 @@ export function NetworkManageWindow({ network, onClose, onChanged }: NetworkMana
 
   useEffect(() => {
     void networkExtrasApi
-      .listAcls()
+      .listAcls(owner)
       .then((acls) => setAclOptions({ acls: acls.map((a) => a.name) }))
       .catch(() => {});
-  }, []);
+  }, [owner]);
 
   const dirty = JSON.stringify([description, config]) !== initial;
 
@@ -96,7 +99,7 @@ export function NetworkManageWindow({ network, onClose, onChanged }: NetworkMana
     if (!network) return;
     setSaving(true);
     try {
-      await infraApi.updateNetworkConfig(network.name, { description: description.trim(), config });
+      await infraApi.updateNetworkConfig(network.name, { description: description.trim(), config }, owner);
       toast("success", `Network ${network.name} saved`);
       await load();
       onChanged();
@@ -111,11 +114,11 @@ export function NetworkManageWindow({ network, onClose, onChanged }: NetworkMana
     if (!network || !listen.trim()) return;
     setForwardBusy(true);
     try {
-      await networkExtrasApi.createForward(network.name, { listen_address: listen.trim(), description: forwardDesc.trim() });
+      await networkExtrasApi.createForward(network.name, { listen_address: listen.trim(), description: forwardDesc.trim() }, owner);
       toast("success", `Forward ${listen.trim()} created`);
       setListen("");
       setForwardDesc("");
-      setForwards(await networkExtrasApi.listForwards(network.name));
+      setForwards(await networkExtrasApi.listForwards(network.name, owner));
     } catch (err) {
       toast("danger", err instanceof Error ? err.message : "Create failed");
     } finally {
@@ -126,10 +129,10 @@ export function NetworkManageWindow({ network, onClose, onChanged }: NetworkMana
   const removeForward = async () => {
     if (!network || !forwardDelete) return;
     try {
-      await networkExtrasApi.deleteForward(network.name, forwardDelete.listen_address);
+      await networkExtrasApi.deleteForward(network.name, forwardDelete.listen_address, owner);
       toast("success", `Forward ${forwardDelete.listen_address} deleted`);
       setForwardDelete(null);
-      setForwards(await networkExtrasApi.listForwards(network.name));
+      setForwards(await networkExtrasApi.listForwards(network.name, owner));
     } catch (err) {
       toast("danger", err instanceof Error ? err.message : "Delete failed");
     }
@@ -171,7 +174,7 @@ export function NetworkManageWindow({ network, onClose, onChanged }: NetworkMana
       <Window
         open
         onClose={onClose}
-        title={`Network ${network.name}`}
+        title={`Network ${network.name}${scope.inProject(owner)}`}
         subtitle={`${network.type}${managed ? " · managed" : ""}`}
         icon={<NetworkIcon size={15} />}
         width={1000}

@@ -16,6 +16,8 @@ import { Loading } from "../components/loading";
 import { PageBar } from "../components/page-bar";
 import type { BarState } from "../components/page-bar";
 import { toast } from "../components/toast";
+import { useTargetProject } from "../components/use-target-project";
+import { projectColumns, scopedKey, useProjectScope } from "../lib/project-scope";
 import { deleteEach } from "../lib/bulk-delete";
 
 /** Configured address for a family, or undefined when the network has none. */
@@ -26,6 +28,8 @@ function prefixOf(network: Network, family: "ipv4" | "ipv6"): string | undefined
 }
 
 export function NetworksPage({ registerBar }: { registerBar?: (bar: BarState | null) => void } = {}) {
+  const scope = useProjectScope();
+  const target = useTargetProject();
   const [networks, setNetworks] = useState<Network[]>([]);
   const [loading, setLoading] = useState(true);
   const [createOpen, setCreateOpen] = useState(false);
@@ -61,7 +65,7 @@ export function NetworksPage({ registerBar }: { registerBar?: (bar: BarState | n
   const create = async () => {
     setBusy(true);
     try {
-      await infraApi.createNetwork({ name: name.trim(), type, description: description.trim(), config });
+      await infraApi.createNetwork({ name: name.trim(), type, description: description.trim(), config }, target.project);
       toast("success", `Network ${name.trim()} created`);
       setCreateOpen(false);
       refresh();
@@ -75,7 +79,7 @@ export function NetworksPage({ registerBar }: { registerBar?: (bar: BarState | n
   const remove = async () => {
     if (!deleteTarget) return;
     try {
-      await infraApi.deleteNetwork(deleteTarget.name);
+      await infraApi.deleteNetwork(deleteTarget.name, deleteTarget.project);
       toast("success", `Network ${deleteTarget.name} deleted`);
       setDeleteTarget(null);
       refresh();
@@ -87,7 +91,8 @@ export function NetworksPage({ registerBar }: { registerBar?: (bar: BarState | n
   const removeMany = async () => {
     setDeletingMany(true);
     try {
-      const left = await deleteEach("network", selectedKeys, (key) => infraApi.deleteNetwork(key));
+      const targets = new Map(networks.map((o) => [scopedKey(o), o]));
+      const left = await deleteEach("network", selectedKeys.filter((key) => targets.has(key)), (key) => infraApi.deleteNetwork(targets.get(key)!.name, targets.get(key)!.project));
       setSelectedKeys(left);
       refresh();
     } finally {
@@ -97,6 +102,7 @@ export function NetworksPage({ registerBar }: { registerBar?: (bar: BarState | n
   };
 
   const columns: Column<Network>[] = [
+    ...projectColumns<Network>(scope),
     { key: "name", header: "Name", sortValue: (n) => n.name, render: (n) => <span className="font-medium">{n.name}</span> },
     { key: "type", header: "Type", sortValue: (n) => n.type, render: (n) => n.type },
     {
@@ -164,7 +170,7 @@ export function NetworksPage({ registerBar }: { registerBar?: (bar: BarState | n
           persistKey="networks"
           columns={columns}
           rows={networks}
-          rowKey={(n) => n.name}
+          rowKey={scopedKey}
           selectedKeys={selectedKeys}
           onSelectionChange={setSelectedKeys}
         />
@@ -188,6 +194,7 @@ export function NetworksPage({ registerBar }: { registerBar?: (bar: BarState | n
             invalid: name.trim() ? null : "Enter a network name",
             content: (
               <div className="space-y-3">
+                {target.field}
                 <Input label="Name" name="network-name" placeholder="br0" data-testid="network-name" value={name} onChange={(e) => setName(e.target.value)} />
                 <Select label="Type" name="network-type" data-testid="network-type" value={type} onChange={(e) => setType(e.target.value)}>
                   <option value="bridge">bridge</option>
@@ -233,7 +240,7 @@ export function NetworksPage({ registerBar }: { registerBar?: (bar: BarState | n
       <ConfirmDialog
         open={deleteTarget !== null}
         title="Delete network"
-        body={`Delete network ${deleteTarget?.name ?? ""}?`}
+        body={`Delete network ${deleteTarget?.name ?? ""}${scope.inProject(deleteTarget?.project)}?`}
         confirmLabel="Delete"
         tone="danger"
         onConfirm={remove}

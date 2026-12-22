@@ -74,6 +74,7 @@ export interface InstanceBackup {
 
 export interface Image {
   fingerprint: string;
+  project?: string;
   filename: string;
   description: string;
   public: boolean;
@@ -92,6 +93,7 @@ export interface ImageAlias {
 
 export interface Profile {
   name: string;
+  project?: string;
   description: string;
   config: Record<string, string>;
   devices: Record<string, Record<string, string>>;
@@ -99,6 +101,7 @@ export interface Profile {
 
 export interface Network {
   name: string;
+  project?: string;
   description: string;
   type: string;
   managed: boolean;
@@ -119,6 +122,9 @@ export interface StoragePool {
 
 export interface StorageVolume {
   name: string;
+  project?: string;
+  /** Cluster member holding it; empty for shared storage. */
+  location?: string;
   type: string;
   content_type: string;
   used_by?: string[];

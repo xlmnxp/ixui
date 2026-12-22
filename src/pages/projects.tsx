@@ -66,7 +66,7 @@ export function ProjectsPage() {
     setUsage({});
     const next: Record<string, number> = {};
     try {
-      const instances = await instancesApi.list();
+      const instances = await instancesApi.list(project.name);
       next["limits.instances"] = instances.length;
       next["limits.containers"] = instances.filter((i) => i.type === "container").length;
       next["limits.virtual-machines"] = instances.filter((i) => i.type === "virtual-machine").length;
@@ -74,14 +74,14 @@ export function ProjectsPage() {
       // best-effort
     }
     try {
-      next["limits.networks"] = (await infraApi.listNetworks()).length;
+      next["limits.networks"] = (await infraApi.listNetworks(project.name)).filter((n) => !n.project || n.project === project.name).length;
     } catch {
       // best-effort
     }
     try {
       const pools = await infraApi.listPools();
       const counts = await Promise.all(
-        pools.map((pool) => infraApi.listPoolVolumes(pool.name).then((volumes) => volumes.length).catch(() => 0))
+        pools.map((pool) => infraApi.listPoolVolumes(pool.name, project.name).then((volumes) => volumes.length).catch(() => 0))
       );
       next["limits.disk"] = counts.reduce((sum, count) => sum + count, 0);
     } catch {

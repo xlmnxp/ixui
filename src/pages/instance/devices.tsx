@@ -57,8 +57,8 @@ export function DevicesTab({ instanceName, project, registerActions }: DevicesTa
       try {
         const [pools, networks, acls] = await Promise.all([
           infraApi.listPools(),
-          infraApi.listNetworks(),
-          networkExtrasApi.listAcls().catch(() => []),
+          infraApi.listNetworks(project),
+          networkExtrasApi.listAcls(project).catch(() => []),
         ]);
         if (cancelled) return;
         const poolNames = pools.map((p) => p.name);
@@ -78,7 +78,7 @@ export function DevicesTab({ instanceName, project, registerActions }: DevicesTa
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [project]);
 
   const openAdd = useCallback(() => {
     setEditingName(null);

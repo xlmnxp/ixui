@@ -46,7 +46,7 @@ describe("PullImageDialog", () => {
     expect(screen.getByTestId("review-list")).toHaveTextContent(SIMPLE_STREAMS_DEFAULT);
     await user.click(screen.getByTestId("step-submit"));
     await waitFor(() =>
-      expect(infraApi.pullImage).toHaveBeenCalledWith({ alias: expect.stringContaining("alpine"), server: SIMPLE_STREAMS_DEFAULT, protocol: "simplestreams" }),
+      expect(infraApi.pullImage).toHaveBeenCalledWith({ alias: expect.stringContaining("alpine"), server: SIMPLE_STREAMS_DEFAULT, protocol: "simplestreams" }, "default"),
     );
     expect(onPulled).toHaveBeenCalled();
     expect(onClose).toHaveBeenCalled();
@@ -69,6 +69,6 @@ describe("PullImageDialog", () => {
     await user.selectOptions(screen.getByTestId("pull-protocol"), "oci");
     await user.click(screen.getByTestId("step-next"));
     await user.click(screen.getByTestId("step-submit"));
-    await waitFor(() => expect(infraApi.pullImage).toHaveBeenCalledWith({ alias: "nginx:latest", server: "https://docker.io", protocol: "oci" }));
+    await waitFor(() => expect(infraApi.pullImage).toHaveBeenCalledWith({ alias: "nginx:latest", server: "https://docker.io", protocol: "oci" }, "default"));
   });
 });

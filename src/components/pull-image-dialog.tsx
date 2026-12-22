@@ -9,6 +9,7 @@ import { Select } from "./select";
 import { ReviewList, StepDialog } from "./step-dialog";
 import type { Step } from "./step-dialog";
 import { toast } from "./toast";
+import { useTargetProject } from "./use-target-project";
 
 export interface PullImageDialogProps {
   open: boolean;
@@ -19,6 +20,7 @@ export interface PullImageDialogProps {
 type Mode = "catalog" | "manual";
 
 export function PullImageDialog({ open, onClose, onPulled }: PullImageDialogProps) {
+  const target = useTargetProject();
   const [mode, setMode] = useState<Mode>("catalog");
   const [type, setType] = useState<"container" | "virtual-machine">("container");
   const [picked, setPicked] = useState<PickedImage | null>(null);
@@ -50,7 +52,7 @@ export function PullImageDialog({ open, onClose, onPulled }: PullImageDialogProp
     if (!source) return;
     setBusy(true);
     try {
-      await infraApi.pullImage(source);
+      await infraApi.pullImage(source, target.project);
       toast("success", `Pulling ${source.alias}`);
       onPulled();
       onClose();
@@ -80,6 +82,7 @@ export function PullImageDialog({ open, onClose, onPulled }: PullImageDialogProp
       invalid: source ? null : mode === "catalog" ? "Pick an image from the list (use the search box to filter)" : "Enter an alias and a server",
       content: (
         <div className="space-y-3">
+          {target.field}
           <div className="flex gap-1 border-b border-border">
             {modeButton("catalog", "Search catalog")}
             {modeButton("manual", "Enter manually")}

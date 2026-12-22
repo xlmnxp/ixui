@@ -75,7 +75,7 @@ export function CreateInstanceWizard({ open, onClose, targetMember }: CreateInst
 
   useEffect(() => {
     setPicked(null);
-  }, [type]);
+  }, [type, project]);
 
   const nameError = validateInstanceName(name);
   const nameValid = nameError === null;
@@ -191,7 +191,7 @@ export function CreateInstanceWizard({ open, onClose, targetMember }: CreateInst
           <p className="text-xs text-text-tertiary" data-testid="wizard-image-hint">
             Pick an image from the list
           </p>
-          <ImagePicker key={type} type={type} cloudInitEnabled={cloudInitEnabled} value={picked} onSelect={setPicked} />
+          <ImagePicker key={`${type}/${project}`} project={project} type={type} cloudInitEnabled={cloudInitEnabled} value={picked} onSelect={setPicked} />
         </div>
       ),
     },

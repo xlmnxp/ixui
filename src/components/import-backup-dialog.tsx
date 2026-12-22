@@ -9,7 +9,7 @@ import { Select } from "./select";
 import { toast } from "./toast";
 import { loadInstances } from "../state/instances";
 import { currentProjectStore } from "../state/projects";
-import { ALL_PROJECTS } from "../api/client";
+import { useTargetProject } from "./use-target-project";
 
 export interface ImportBackupDialogProps {
   open: boolean;
@@ -17,6 +17,7 @@ export interface ImportBackupDialogProps {
 }
 
 export function ImportBackupDialog({ open, onClose }: ImportBackupDialogProps) {
+  const target = useTargetProject();
   const [file, setFile] = useState<File | null>(null);
   const [name, setName] = useState("");
   const [pool, setPool] = useState("");
@@ -46,7 +47,7 @@ export function ImportBackupDialog({ open, onClose }: ImportBackupDialogProps) {
       const result = await instancesApi.importBackup(
         file,
         { name: name.trim() || undefined, pool: pool || undefined },
-        project === ALL_PROJECTS ? "default" : project,
+        target.project ?? project,
       );
       if (result && "type" in result && result.type === "async") {
         const op = await operationsApi.wait(result.operation);
@@ -75,6 +76,7 @@ export function ImportBackupDialog({ open, onClose }: ImportBackupDialogProps) {
       }
     >
       <div className="space-y-3">
+        {target.field}
         <label className="flex flex-col gap-1">
           <span className="text-xs font-medium text-text-secondary">Backup archive</span>
           <input

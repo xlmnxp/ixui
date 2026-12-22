@@ -15,11 +15,17 @@ import { Window } from "../components/window";
 import { PageBar } from "../components/page-bar";
 import type { BarState } from "../components/page-bar";
 import { toast } from "../components/toast";
+import { useTargetProject } from "../components/use-target-project";
+import { projectColumns, useProjectScope } from "../lib/project-scope";
 import { waitForResult } from "../lib/operation-result";
 import { deleteEach } from "../lib/bulk-delete";
 import { formatBytes } from "../lib/format";
 
+const imageKey = (i: Image): string => (i.project ? `${i.project}/${i.fingerprint}` : i.fingerprint);
+
 export function ImagesPage({ registerBar }: { registerBar?: (bar: BarState | null) => void } = {}) {
+  const scope = useProjectScope();
+  const aliasProject = useTargetProject();
   const [images, setImages] = useState<Image[]>([]);
   const [pullOpen, setPullOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Image | null>(null);
@@ -42,8 +48,8 @@ export function ImagesPage({ registerBar }: { registerBar?: (bar: BarState | nul
 
   const refreshAliases = useCallback(() => {
     setAliasesLoading(true);
-    void infraApi.listAliases().then(setAliases).catch(() => {}).finally(() => setAliasesLoading(false));
-  }, []);
+    void infraApi.listAliases(aliasProject.project).then(setAliases).catch(() => {}).finally(() => setAliasesLoading(false));
+  }, [aliasProject.project]);
 
   useEffect(refresh, [refresh]);
 
@@ -54,7 +60,7 @@ export function ImagesPage({ registerBar }: { registerBar?: (bar: BarState | nul
   const remove = async () => {
     if (!deleteTarget) return;
     try {
-      await waitForResult(await infraApi.deleteImage(deleteTarget.fingerprint), "Delete failed");
+      await waitForResult(await infraApi.deleteImage(deleteTarget.fingerprint, deleteTarget.project), "Delete failed");
       toast("success", "Image deleted");
       setDeleteTarget(null);
       refresh();
@@ -66,7 +72,8 @@ export function ImagesPage({ registerBar }: { registerBar?: (bar: BarState | nul
   const removeMany = async () => {
     setDeletingMany(true);
     try {
-      const left = await deleteEach("image", selectedKeys, (key) => infraApi.deleteImage(key), (fp) => fp.slice(0, 12));
+      const targets = new Map(images.map((o) => [imageKey(o), o]));
+      const left = await deleteEach("image", selectedKeys.filter((key) => targets.has(key)), (key) => infraApi.deleteImage(targets.get(key)!.fingerprint, targets.get(key)!.project), (key) => targets.get(key)!.fingerprint.slice(0, 12));
       setSelectedKeys(left);
       refresh();
     } finally {
@@ -78,7 +85,7 @@ export function ImagesPage({ registerBar }: { registerBar?: (bar: BarState | nul
   const createAlias = async () => {
     setAliasBusy(true);
     try {
-      await infraApi.createAlias({ name: aliasName.trim(), target: aliasTarget.trim() });
+      await infraApi.createAlias({ name: aliasName.trim(), target: aliasTarget.trim() }, aliasProject.project);
       toast("success", `Alias ${aliasName.trim()} created`);
       setAliasCreateOpen(false);
       setAliasName("");
@@ -94,7 +101,7 @@ export function ImagesPage({ registerBar }: { registerBar?: (bar: BarState | nul
   const removeAlias = async () => {
     if (!aliasDelete) return;
     try {
-      await infraApi.deleteAlias(aliasDelete.name);
+      await infraApi.deleteAlias(aliasDelete.name, aliasProject.project);
       toast("success", "Alias deleted");
       setAliasDelete(null);
       refreshAliases();
@@ -106,6 +113,7 @@ export function ImagesPage({ registerBar }: { registerBar?: (bar: BarState | nul
   const aliasValid = aliasName.trim() !== "" && aliasTarget.trim() !== "";
 
   const columns: Column<Image>[] = [
+    ...projectColumns<Image>(scope),
     { key: "name", header: "Description", sortValue: (i) => i.description, render: (i) => i.description || i.filename },
     { key: "fingerprint", header: "Fingerprint", render: (i) => <span className="font-mono text-xs">{i.fingerprint.slice(0, 12)}</span> },
     { key: "type", header: "Type", render: (i) => (i.type === "container" ? "Container" : "VM") },
@@ -158,7 +166,7 @@ export function ImagesPage({ registerBar }: { registerBar?: (bar: BarState | nul
       ) : images.length === 0 ? (
         <EmptyState title="No images" description="Pull an image from a remote to get started." />
       ) : (
-        <Table persistKey="images" columns={columns} rows={images} rowKey={(i) => i.fingerprint} selectedKeys={selectedKeys} onSelectionChange={setSelectedKeys} />
+        <Table persistKey="images" columns={columns} rows={images} rowKey={imageKey} selectedKeys={selectedKeys} onSelectionChange={setSelectedKeys} />
       )}
 
       <Window
@@ -174,7 +182,8 @@ export function ImagesPage({ registerBar }: { registerBar?: (bar: BarState | nul
         }
       >
         <div className="space-y-3" data-testid="aliases-section">
-          <div className="flex items-center justify-end">
+          <div className="flex items-end justify-between gap-3">
+            <div>{aliasProject.field}</div>
             <Button size="sm" data-testid="alias-create-open" onClick={() => setAliasCreateOpen(true)}><Plus size={14} /> New alias</Button>
           </div>
           {aliasesLoading ? (
@@ -202,7 +211,7 @@ export function ImagesPage({ registerBar }: { registerBar?: (bar: BarState | nul
       <ConfirmDialog
         open={deleteTarget !== null}
         title="Delete image"
-        body={`Delete image ${deleteTarget?.description || deleteTarget?.fingerprint.slice(0, 12)}? This does not affect existing instances.`}
+        body={`Delete image ${deleteTarget?.description || deleteTarget?.fingerprint.slice(0, 12)}${scope.inProject(deleteTarget?.project)}? This does not affect existing instances.`}
         confirmLabel="Delete"
         tone="danger"
         onConfirm={remove}
@@ -221,7 +230,7 @@ export function ImagesPage({ registerBar }: { registerBar?: (bar: BarState | nul
       <ConfirmDialog
         open={aliasDelete !== null}
         title="Delete alias"
-        body={`Delete alias ${aliasDelete?.name}?`}
+        body={`Delete alias ${aliasDelete?.name}${scope.inProject(aliasProject.project)}?`}
         confirmLabel="Delete"
         tone="danger"
         onConfirm={removeAlias}

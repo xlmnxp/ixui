@@ -68,7 +68,7 @@ describe("NetworkLinksDialog", () => {
         description: "",
         backends: [{ name: "app", target_address: "10.0.0.5" }],
         ports: [{ protocol: "tcp", listen_port: "443", target_backend: ["app"] }],
-      }),
+      }, undefined),
     );
   });
 
@@ -82,11 +82,11 @@ describe("NetworkLinksDialog", () => {
     await user.type(screen.getByTestId("peer-name"), "p2");
     await user.type(screen.getByTestId("peer-network"), "ovn2");
     await user.click(screen.getByTestId("peer-create-submit"));
-    await waitFor(() => expect(networkExtrasApi.createPeer).toHaveBeenCalledWith("ovn0", { name: "p2", target_project: "default", target_network: "ovn2" }));
+    await waitFor(() => expect(networkExtrasApi.createPeer).toHaveBeenCalledWith("ovn0", { name: "p2", target_project: "default", target_network: "ovn2" }, undefined));
     await user.click(screen.getByTestId("peer-delete-p1"));
     const confirm = screen.getAllByTestId("dialog").at(-1)!;
     await user.click(within(confirm).getByTestId("confirm-confirm"));
-    await waitFor(() => expect(networkExtrasApi.deletePeer).toHaveBeenCalledWith("ovn0", "p1"));
+    await waitFor(() => expect(networkExtrasApi.deletePeer).toHaveBeenCalledWith("ovn0", "p1", undefined));
   });
 
   it("deletes a load balancer after confirmation", async () => {
@@ -94,6 +94,6 @@ describe("NetworkLinksDialog", () => {
     render(<NetworkLinksDialog network={net("bridge")} onClose={() => {}} />);
     await user.click(await screen.findByTestId("lb-delete-192.0.2.1"));
     await user.click(screen.getByTestId("confirm-confirm"));
-    await waitFor(() => expect(networkExtrasApi.deleteLoadBalancer).toHaveBeenCalledWith("ovn0", "192.0.2.1"));
+    await waitFor(() => expect(networkExtrasApi.deleteLoadBalancer).toHaveBeenCalledWith("ovn0", "192.0.2.1", undefined));
   });
 });
