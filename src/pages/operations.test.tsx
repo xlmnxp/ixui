@@ -1,3 +1,4 @@
+import { MemoryRouter } from "react-router-dom";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { OperationsPage } from "./operations";
@@ -87,5 +88,23 @@ describe("OperationsPage", () => {
     render(<OperationsPage />);
     expect(await screen.findByTestId("permission-denied")).toBeInTheDocument();
     expect(screen.getByText("Permission denied")).toBeInTheDocument();
+  });
+
+  it("names and links the affected instance and its member", async () => {
+    const { operationsApi } = await import("../api");
+    vi.mocked(operationsApi.list).mockResolvedValueOnce([
+      { id: "op9", class: "task", description: "Starting instance", status: "Failure", status_code: 400, created_at: "2026-08-12T09:00:00Z", updated_at: "", may_cancel: false, err: "pool offline", location: "node-2", resources: { instances: ["/1.0/instances/db1?project=prod"] } },
+    ]);
+    render(<MemoryRouter><OperationsPage /></MemoryRouter>);
+    expect(await screen.findByRole("link", { name: "db1" })).toHaveAttribute("href", "/instances/db1?project=prod");
+    expect(screen.getByText("node-2")).toBeInTheDocument();
+  });
+
+  it("shows a load error instead of an empty list", async () => {
+    const { operationsApi } = await import("../api");
+    vi.mocked(operationsApi.list).mockRejectedValueOnce(new Error("daemon unreachable"));
+    render(<OperationsPage />);
+    expect(await screen.findByText("daemon unreachable")).toBeInTheDocument();
+    expect(screen.queryByText("No operations")).not.toBeInTheDocument();
   });
 });

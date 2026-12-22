@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { InstanceProblem } from "./instance/problem";
 import { instancesApi, resourcesApi } from "../api";
 import type { Instance, InstanceStateInfo } from "../api/types";
 import { Badge } from "../components/badge";
@@ -77,6 +79,9 @@ export function OverviewTab({ instance }: OverviewTabProps) {
   const rows = [
     { key: "Status", value: <Badge tone={instanceStatusTone(instance.status)}><span className="inline-flex items-center gap-1"><InstanceStatusIcon status={instance.status} />{instance.status}</span></Badge> },
     { key: "Type", value: instance.type === "container" ? "Container" : "Virtual machine" },
+    ...(instance.location && instance.location !== "none"
+      ? [{ key: "Cluster member", value: <Link to={`/members/${encodeURIComponent(instance.location)}`} className="text-accent-400 hover:underline">{instance.location}</Link> }]
+      : []),
     { key: "Created", value: new Date(instance.created_at).toLocaleString() },
     { key: "Last used", value: instance.last_used_at ? new Date(instance.last_used_at).toLocaleString() : "Never" },
     { key: "Profiles", value: instance.profiles.join(", ") || "—" },
@@ -172,6 +177,7 @@ export function OverviewTab({ instance }: OverviewTabProps) {
 
   return (
     <div data-testid="overview-tab">
+      <InstanceProblem instance={instance} />
       <KeyValueTable rows={rows} />
       {instance.description && <p className="mt-2 border-t border-border px-3 py-2 text-sm text-text-secondary">{instance.description}</p>}
     </div>

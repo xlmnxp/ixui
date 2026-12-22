@@ -7,6 +7,7 @@ import { useStore } from "../state/store";
 import { Badge } from "../components/badge";
 import { Progress } from "../components/progress";
 import { operationProgress, operationProgressText } from "../lib/operation-progress";
+import { operationTargets } from "../lib/resource-ref";
 
 const statusTone = { Running: "info", Success: "success", Failure: "danger", Cancelled: "warning", Unknown: "neutral" } as const;
 
@@ -107,11 +108,12 @@ export function TaskLog({ collapsed, onToggle }: TaskLogProps) {
           <ul className="divide-y divide-border">
             {operations.map((op) => {
               const percent = operationProgress(op);
+              const target = operationTargets(op)[0];
               return (
               <li key={op.id} className="flex items-center gap-3 px-3 py-1.5" data-testid="tasklog-entry">
                 <Badge tone={statusTone[op.status]}>{op.status}</Badge>
                 <span className="flex min-w-0 flex-1 items-baseline gap-2">
-                  <span className="truncate text-xs text-text-primary">{op.description}</span>
+                  <span className="truncate text-xs text-text-primary">{op.description}{target && <span className="text-text-secondary"> · {target.name}</span>}</span>
                   {op.status === "Running" && operationProgressText(op) && (
                     <span className="truncate text-[11px] text-text-tertiary" data-testid={`tasklog-detail-${op.id}`}>
                       {operationProgressText(op)}
@@ -129,7 +131,7 @@ export function TaskLog({ collapsed, onToggle }: TaskLogProps) {
                 {op.status === "Running" && op.may_cancel && (
                   <button data-testid={`tasklog-cancel-${op.id}`} onClick={() => void cancelOperation(op.id, op.description)} className="text-xs text-text-tertiary hover:text-red-300" aria-label={`Cancel ${op.description || op.id}`}>Cancel</button>
                 )}
-                {op.status !== "Running" && op.err && <span className="max-w-48 truncate text-xs text-red-300">{op.err}</span>}
+                {op.status !== "Running" && op.err && <span title={op.err} className="max-w-[50%] truncate text-xs text-red-300">{op.err}</span>}
                 {op.status !== "Running" && (
                   <button data-testid={`tasklog-dismiss-${op.id}`} onClick={() => dismissOperation(op.id)} className="text-text-tertiary hover:text-text-primary" aria-label="Dismiss"><X size={12} /></button>
                 )}
