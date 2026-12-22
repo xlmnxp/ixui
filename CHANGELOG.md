@@ -1,5 +1,11 @@
 # Changelog
 
+## 26.12.2-alpha (2026-12-22)
+
+### Bug fixes
+
+- show why instances and operations fail (819dcd0)
+
 ## 26.12.1-alpha (2026-12-22)
 
 ### Bug fixes
