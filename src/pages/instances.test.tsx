@@ -23,6 +23,7 @@ vi.mock("../api", () => ({
     createSnapshot: vi.fn().mockResolvedValue(null),
   },
   infraApi: { listImages: vi.fn().mockResolvedValue([]), listProfiles: vi.fn().mockResolvedValue([]), listNetworks: vi.fn().mockResolvedValue([]), listPools: vi.fn().mockResolvedValue([]) },
+  operationsApi: { wait: vi.fn().mockResolvedValue({ status: "Success", status_code: 200 }) },
   api: { get: vi.fn() },
   eventStream: { connect: vi.fn(), onEvent: vi.fn() },
 }));
@@ -135,8 +136,9 @@ describe("InstancesPage", () => {
     await user.click(screen.getAllByTestId("row-select")[0]!);
     await user.click(screen.getAllByTestId("row-select")[1]!);
     await user.click(screen.getByTestId("action-restart"));
+    await user.click(screen.getByTestId("confirm-confirm"));
     await waitFor(() => expect(instancesApi.setState).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect(toastStore.getState()[0]?.message).toContain("1 of 2 — web1: boom"));
+    await waitFor(() => expect(toastStore.getState().some((t) => t.message.includes("1 of 2 — web1: boom"))).toBe(true));
     vi.mocked(instancesApi.setState).mockResolvedValue(null as never);
   });
 
@@ -199,5 +201,59 @@ describe("InstancesPage", () => {
     await user.click(screen.getByTestId("step-next"));
     await user.click(screen.getByTestId("step-submit"));
     await waitFor(() => expect(instancesApi.copy).toHaveBeenCalledWith("web1", "web2", { live: false, sourceProject: "default", targetProject: "default" }));
+  });
+
+  async function selectBoth(user: ReturnType<typeof userEvent.setup>) {
+    render(<MemoryRouter><InstancesPage /></MemoryRouter>);
+    await screen.findByText("web1");
+    await user.click(screen.getAllByTestId("row-select")[0]!);
+    await user.click(screen.getAllByTestId("row-select")[1]!);
+  }
+
+  it("reports only real deletions and keeps the failed instance selected", async () => {
+    const user = userEvent.setup();
+    const { instancesApi } = await import("../api");
+    const { toastStore } = await import("../components/toast");
+    toastStore.setState([]);
+    vi.mocked(instancesApi.delete).mockImplementation((name: string) =>
+      name === "web1" ? Promise.reject(new Error("Instance is running")) : Promise.resolve(null));
+    await selectBoth(user);
+    await user.click(screen.getByTestId("action-delete"));
+    expect(screen.getByRole("dialog")).toHaveTextContent(/Still running.*web1/);
+    await user.click(screen.getByTestId("confirm-confirm"));
+    await waitFor(() => expect(toastStore.getState()).toHaveLength(2));
+    const messages = toastStore.getState().map((t) => t.message);
+    expect(messages).toContain("Deleted 1 instance(s)");
+    expect(messages.some((m) => m.includes("1 of 2 — web1: Instance is running"))).toBe(true);
+    expect(screen.getAllByTestId("row-select")[0]).toBeChecked();
+    expect(screen.getAllByTestId("row-select")[1]).not.toBeChecked();
+    vi.mocked(instancesApi.delete).mockResolvedValue(null);
+  });
+
+  it("does not claim success when the delete operation fails in the background", async () => {
+    const user = userEvent.setup();
+    const { instancesApi, operationsApi } = await import("../api");
+    const { toastStore } = await import("../components/toast");
+    toastStore.setState([]);
+    vi.mocked(instancesApi.delete).mockResolvedValue({ type: "async", status: "", status_code: 100, operation: "op1", metadata: null });
+    vi.mocked(operationsApi.wait).mockResolvedValue({ status: "Failure", status_code: 400, err: "pool offline" } as never);
+    await selectBoth(user);
+    await user.click(screen.getByTestId("action-delete"));
+    await user.click(screen.getByTestId("confirm-confirm"));
+    await waitFor(() => expect(toastStore.getState()[0]?.message).toContain("2 of 2"));
+    expect(toastStore.getState().some((t) => t.tone === "success")).toBe(false);
+    vi.mocked(instancesApi.delete).mockResolvedValue(null);
+    vi.mocked(operationsApi.wait).mockResolvedValue({ status: "Success", status_code: 200 } as never);
+  });
+
+  it.each(["stop", "restart"])("asks before a bulk %s and lists the targets", async (action) => {
+    const user = userEvent.setup();
+    const { instancesApi } = await import("../api");
+    await selectBoth(user);
+    await user.click(screen.getByTestId(`action-${action}`));
+    expect(screen.getByRole("dialog")).toHaveTextContent("web1, db1");
+    expect(instancesApi.setState).not.toHaveBeenCalled();
+    await user.click(screen.getByTestId("confirm-confirm"));
+    await waitFor(() => expect(instancesApi.setState).toHaveBeenCalledTimes(2));
   });
 });

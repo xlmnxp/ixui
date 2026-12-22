@@ -18,9 +18,10 @@ import { Loading } from "../components/loading";
 import { PageBar } from "../components/page-bar";
 import type { BarState } from "../components/page-bar";
 import { toast } from "../components/toast";
+import { waitForResult } from "../lib/operation-result";
 import { Camera, Copy as CopyIcon, Upload, Play, Square, RotateCw, Snowflake, Trash2, Eye } from "lucide-react";
 import { CreateInstanceIcon } from "../components/create-instance-icon";
-import type { Instance, InstanceStateInfo } from "../api/types";
+import type { AsyncResponse, Instance, InstanceStateInfo } from "../api/types";
 import { ipSummary } from "../lib/instance-status";
 import { CopyInstanceDialog } from "../components/instance-dialogs";
 import { ImportBackupDialog } from "../components/import-backup-dialog";
@@ -29,17 +30,19 @@ type Action = "start" | "stop" | "restart" | "freeze" | "unfreeze";
 
 const keyOf = (i: Instance): string => `${i.project}/${i.name}`;
 
-/** Run `fn` for every instance, then report one summary toast naming any failures. */
+/** Run `fn` for every instance and wait for its operation. Reports failures in one toast and returns the instances that succeeded. */
 async function runForEach(
   verb: string,
   targets: Instance[],
-  fn: (i: Instance) => Promise<unknown>,
-): Promise<void> {
-  const results = await Promise.allSettled(targets.map(fn));
+  fn: (i: Instance) => Promise<AsyncResponse | null>,
+): Promise<Instance[]> {
+  const results = await Promise.allSettled(targets.map(async (i) => waitForResult(await fn(i), "failed")));
   const failed = results.flatMap((r, idx) => (r.status === "rejected" ? [{ name: targets[idx]!.name, err: r.reason as unknown }] : []));
-  if (failed.length === 0) return;
+  const succeeded = targets.filter((_, idx) => results[idx]!.status === "fulfilled");
+  if (failed.length === 0) return succeeded;
   const detail = failed.map((f) => `${f.name}: ${f.err instanceof Error ? f.err.message : "failed"}`).join("; ");
   toast("danger", `${verb} failed for ${failed.length} of ${targets.length} — ${detail}`);
+  return succeeded;
 }
 
 const snapshotName = (): string => `snap-${new Date().toISOString().slice(0, 19).replace(/[T:]/g, "-")}`;
@@ -53,6 +56,7 @@ export function InstancesPage({ location, onCreate, registerBar }: { location?: 
   const [busy, setBusy] = useState<Record<string, boolean>>({});
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<"stop" | "restart" | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [copySource, setCopySource] = useState<Instance | null>(null);
   const [ipMap, setIpMap] = useState<Record<string, string>>({});
@@ -105,7 +109,11 @@ export function InstancesPage({ location, onCreate, registerBar }: { location?: 
 
   const runAction = useCallback(
     (action: Action, targets: Instance[]) =>
-      withBusy(targets, () => runForEach(action[0]!.toUpperCase() + action.slice(1), targets, (i) => instancesApi.setState(i.name, action, false, i.project))),
+      withBusy(targets, async () => {
+        const verb = action[0]!.toUpperCase() + action.slice(1);
+        const done = await runForEach(verb, targets, (i) => instancesApi.setState(i.name, action, false, i.project));
+        if (done.length > 0) toast("success", `${verb} completed for ${done.length === 1 ? done[0]!.name : `${done.length} instances`}`);
+      }),
     [withBusy],
   );
 
@@ -113,18 +121,28 @@ export function InstancesPage({ location, onCreate, registerBar }: { location?: 
     (targets: Instance[]) =>
       withBusy(targets, async () => {
         const snap = snapshotName();
-        await runForEach("Snapshot", targets, (i) => instancesApi.createSnapshot(i.name, snap, false, i.project));
-        toast("info", `Requested snapshot ${snap} for ${targets.length} instance(s)`);
+        const done = await runForEach("Snapshot", targets, (i) => instancesApi.createSnapshot(i.name, snap, false, i.project));
+        if (done.length > 0) toast("success", `Created snapshot ${snap} for ${done.length} instance(s)`);
       }),
     [withBusy],
+  );
+
+  // One instance stops on the first click; several at once need a confirmation.
+  const requestAction = useCallback(
+    (action: "stop" | "restart", targets: Instance[]) => {
+      if (targets.length > 1) setConfirmAction(action);
+      else void runAction(action, targets);
+    },
+    [runAction],
   );
 
   const confirmDelete = async () => {
     setDeleting(true);
     try {
-      await runForEach("Delete", selected, (i) => instancesApi.delete(i.name, i.project));
-      toast("success", `Deleted ${selected.length} instance(s)`);
-      setSelectedKeys([]);
+      const deleted = await runForEach("Delete", selected, (i) => instancesApi.delete(i.name, i.project));
+      if (deleted.length > 0) toast("success", `Deleted ${deleted.length} instance(s)`);
+      const gone = new Set(deleted.map(keyOf));
+      setSelectedKeys((prev) => prev.filter((key) => !gone.has(key)));
     } finally {
       setDeleting(false);
       setDeleteOpen(false);
@@ -178,19 +196,21 @@ export function InstancesPage({ location, onCreate, registerBar }: { location?: 
   ];
 
   const actionDisabled = selected.length === 0;
+  const selectedNames = selected.map((i) => i.name).join(", ");
+  const stillRunning = selected.filter((i) => i.status !== "Stopped" && i.status !== "Error").map((i) => i.name).join(", ");
 
   const barActions = useMemo(
     () => [
       ...(onCreate ? [<Button key="create" size="sm" onClick={onCreate} data-testid="action-create"><CreateInstanceIcon size={14} /> Create instance</Button>] : []),
       <Button key="import" size="sm" variant="secondary" data-testid="action-import" onClick={() => setImportOpen(true)}><Upload size={14} /> Import</Button>,
       <Button key="start" size="sm" variant="secondary" disabled={actionDisabled} data-testid="action-start" onClick={() => runAction("start", selected)}><Play size={14} /> Start</Button>,
-      <Button key="stop" size="sm" variant="secondary" disabled={actionDisabled} data-testid="action-stop" onClick={() => runAction("stop", selected)}><Square size={14} /> Stop</Button>,
-      <Button key="restart" size="sm" variant="secondary" disabled={actionDisabled} data-testid="action-restart" onClick={() => runAction("restart", selected)}><RotateCw size={14} /> Restart</Button>,
+      <Button key="stop" size="sm" variant="secondary" disabled={actionDisabled} data-testid="action-stop" onClick={() => requestAction("stop", selected)}><Square size={14} /> Stop</Button>,
+      <Button key="restart" size="sm" variant="secondary" disabled={actionDisabled} data-testid="action-restart" onClick={() => requestAction("restart", selected)}><RotateCw size={14} /> Restart</Button>,
       <Button key="freeze" size="sm" variant="secondary" disabled={actionDisabled} data-testid="action-freeze" onClick={() => runAction("freeze", selected)}><Snowflake size={14} /> Freeze</Button>,
       <Button key="snapshot" size="sm" variant="secondary" disabled={actionDisabled} data-testid="action-snapshot" onClick={() => runSnapshot(selected)}><Camera size={14} /> Snapshot</Button>,
       <Button key="delete" size="sm" variant="danger" disabled={actionDisabled} data-testid="action-delete" onClick={() => setDeleteOpen(true)}><Trash2 size={14} /> Delete</Button>,
     ],
-    [onCreate, actionDisabled, selected, runAction, runSnapshot, setDeleteOpen]
+    [onCreate, actionDisabled, selected, runAction, requestAction, runSnapshot, setDeleteOpen]
   );
 
   useEffect(() => {
@@ -225,12 +245,25 @@ export function InstancesPage({ location, onCreate, registerBar }: { location?: 
       <ConfirmDialog
         open={deleteOpen}
         title="Delete instances"
-        body={`This will permanently delete ${selected.length} instance(s): ${selected.map((i) => i.name).join(", ")}. This cannot be undone.`}
+        body={`This will permanently delete ${selected.length} instance(s): ${selectedNames}. This cannot be undone.${stillRunning ? ` Still running, so these must be stopped first: ${stillRunning}.` : ""}`}
         confirmLabel="Delete"
         tone="danger"
         loading={deleting}
         onConfirm={confirmDelete}
         onCancel={() => setDeleteOpen(false)}
+      />
+
+      <ConfirmDialog
+        open={confirmAction !== null}
+        title={`${confirmAction === "restart" ? "Restart" : "Stop"} ${selected.length} instances`}
+        body={`This will ${confirmAction ?? "stop"}: ${selectedNames}.`}
+        confirmLabel={confirmAction === "restart" ? "Restart" : "Stop"}
+        tone="danger"
+        onConfirm={() => {
+          if (confirmAction) void runAction(confirmAction, selected);
+          setConfirmAction(null);
+        }}
+        onCancel={() => setConfirmAction(null)}
       />
 
       <ImportBackupDialog open={importOpen} onClose={() => setImportOpen(false)} />

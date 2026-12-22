@@ -46,7 +46,8 @@ export class InfraApi {
     return this.client.post(`/profiles${projectQuery()}`, body);
   }
 
-  updateProfile(name: string, body: { description?: string; config?: Record<string, string> }): Promise<OpResponse> {
+  /** Replaces the whole profile: leaving out `devices` removes them. */
+  updateProfile(name: string, body: { description: string; config: Record<string, string>; devices: Record<string, Record<string, string>> }): Promise<OpResponse> {
     return this.client.put(`/profiles/${name}${projectQuery()}`, body);
   }
 

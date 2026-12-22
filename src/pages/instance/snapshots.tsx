@@ -13,6 +13,7 @@ import { EmptyState } from "../../components/empty-state";
 import { Loading } from "../../components/loading";
 import { SnapshotSchedule } from "../../components/snapshot-schedule";
 import { toast } from "../../components/toast";
+import { waitForResult } from "../../lib/operation-result";
 
 export interface SnapshotsTabProps {
   instanceName: string;
@@ -28,6 +29,7 @@ export function SnapshotsTab({ instanceName, project, registerActions }: Snapsho
   const [snapshots, setSnapshots] = useState<Instance[]>([]);
   const [createOpen, setCreateOpen] = useState(false);
   const [restoreName, setRestoreName] = useState<string | null>(null);
+  const [deleteName, setDeleteName] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [stateful, setStateful] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -71,7 +73,7 @@ export function SnapshotsTab({ instanceName, project, registerActions }: Snapsho
         delete config["snapshots.schedule"];
         delete config["snapshots.expiry"];
       }
-      await instancesApi.mergeUpdate(instanceName, { config }, project);
+      await waitForResult(await instancesApi.mergeUpdate(instanceName, { config }, project), "Save failed");
       toast("success", enabled ? "Snapshot schedule saved" : "Automatic snapshots disabled");
     } catch (err) {
       toast("danger", err instanceof Error ? err.message : "Save failed");
@@ -93,7 +95,7 @@ export function SnapshotsTab({ instanceName, project, registerActions }: Snapsho
   const create = async () => {
     setBusy(true);
     try {
-      await instancesApi.createSnapshot(instanceName, name.trim(), stateful, project);
+      await waitForResult(await instancesApi.createSnapshot(instanceName, name.trim(), stateful, project), "Create failed");
       toast("success", `Snapshot ${name} created`);
       setCreateOpen(false);
       setName("");
@@ -109,7 +111,7 @@ export function SnapshotsTab({ instanceName, project, registerActions }: Snapsho
     if (!restoreName) return;
     setBusy(true);
     try {
-      await instancesApi.restoreSnapshot(instanceName, restoreName, project);
+      await waitForResult(await instancesApi.restoreSnapshot(instanceName, restoreName, project), "Restore failed");
       toast("success", `Restored ${restoreName}`);
       refresh();
       setRestoreName(null);
@@ -120,13 +122,18 @@ export function SnapshotsTab({ instanceName, project, registerActions }: Snapsho
     }
   };
 
-  const remove = async (snapName: string) => {
+  const remove = async () => {
+    if (!deleteName) return;
+    setBusy(true);
     try {
-      await instancesApi.deleteSnapshot(instanceName, snapName, project);
-      toast("success", `Deleted snapshot ${snapName}`);
+      await waitForResult(await instancesApi.deleteSnapshot(instanceName, deleteName, project), "Delete failed");
+      toast("success", `Deleted snapshot ${deleteName}`);
       refresh();
+      setDeleteName(null);
     } catch (err) {
       toast("danger", err instanceof Error ? err.message : "Delete failed");
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -138,11 +145,13 @@ export function SnapshotsTab({ instanceName, project, registerActions }: Snapsho
       render: (s) => (
         <div className="flex justify-end gap-1">
           <Button size="sm" variant="ghost" data-testid={`snap-restore-${s.name}`} onClick={() => setRestoreName(s.name)}><RotateCcw size={14} /> Restore</Button>
-          <Button size="sm" variant="ghost" data-testid={`snap-delete-${s.name}`} onClick={() => remove(s.name)}><Trash2 size={14} /> Delete</Button>
+          <Button size="sm" variant="ghost" data-testid={`snap-delete-${s.name}`} onClick={() => setDeleteName(s.name)}><Trash2 size={14} /> Delete</Button>
         </div>
       ),
     },
   ];
+
+  const restoreCreated = snapshots.find((s) => s.name === restoreName)?.created_at;
 
   if (!loaded) return <Loading dataTestId="snapshots-tab" label="Loading snapshots…" />;
 
@@ -182,11 +191,23 @@ export function SnapshotsTab({ instanceName, project, registerActions }: Snapsho
       <ConfirmDialog
         open={restoreName !== null}
         title={`Restore snapshot ${restoreName ?? ""}`}
-        body="The instance will be reverted to this snapshot's state. Running instances will be stopped."
+        body={`${instanceName} will return to its state from ${restoreCreated ? new Date(restoreCreated).toLocaleString() : "this snapshot"}. Changes made since then will be lost. A running instance is stopped during the restore.`}
         confirmLabel="Restore"
+        tone="danger"
         loading={busy}
         onConfirm={restore}
         onCancel={() => setRestoreName(null)}
+      />
+
+      <ConfirmDialog
+        open={deleteName !== null}
+        title={`Delete snapshot ${deleteName ?? ""}`}
+        body={`This permanently deletes snapshot ${deleteName ?? ""} of ${instanceName}. This cannot be undone.`}
+        confirmLabel="Delete"
+        tone="danger"
+        loading={busy}
+        onConfirm={() => void remove()}
+        onCancel={() => setDeleteName(null)}
       />
     </div>
   );

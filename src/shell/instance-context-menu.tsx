@@ -5,6 +5,8 @@ import type { ContextMenuItem } from "../components/context-menu";
 import { ConfirmDialog } from "../components/confirm-dialog";
 import { RenameInstanceDialog } from "../components/instance-dialogs";
 import { toast } from "../components/toast";
+import { waitForResult } from "../lib/operation-result";
+import { requestInstanceState } from "../lib/instance-actions";
 import { instancesApi } from "../api";
 import { loadInstances } from "../state/instances";
 import { currentProjectStore } from "../state/projects";
@@ -24,12 +26,7 @@ export function InstanceContextMenu({ instance, x, y, members, onClose }: Instan
 
   const setState = async (action: "start" | "stop" | "restart") => {
     onClose();
-    try {
-      await instancesApi.setState(instance.name, action, false, instance.project);
-      toast("info", `Requested ${action} for ${instance.name}`);
-    } catch (err) {
-      toast("danger", err instanceof Error ? err.message : `${action} failed`);
-    }
+    await requestInstanceState(instance.name, action, instance.project);
   };
 
   const moveTo = async (member: string) => {
@@ -46,7 +43,7 @@ export function InstanceContextMenu({ instance, x, y, members, onClose }: Instan
   const confirmDelete = async () => {
     setDeleting(true);
     try {
-      await instancesApi.delete(instance.name, instance.project);
+      await waitForResult(await instancesApi.delete(instance.name, instance.project), "Delete failed");
       toast("success", `Deleted ${instance.name}`);
       void loadInstances(currentProjectStore.getState()).catch(() => {});
       onClose();

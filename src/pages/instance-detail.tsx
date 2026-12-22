@@ -26,6 +26,9 @@ import { DevicesTab } from "./instance/devices";
 import type { DeviceActions } from "./instance/devices";
 import { ConfigTab } from "./instance/config";
 import type { ConfigActions } from "./instance/config";
+import { waitForResult } from "../lib/operation-result";
+import { requestInstanceState } from "../lib/instance-actions";
+import { SKIP_UNSAVED_GUARD } from "../state/unsaved";
 import { LogsTab } from "./instance/logs";
 import { ActivityTab } from "./instance/activity";
 import { FilesTab } from "./instance/files";
@@ -69,7 +72,8 @@ export function InstanceDetailPage() {
 
   useEffect(refresh, [refresh]);
 
-  const storeInstance = Object.values(allInstances).find((i) => i.name === name);
+  // Names repeat across projects, so match the project too: actions use instance.project.
+  const storeInstance = Object.values(allInstances).find((i) => i.name === name && (apiProject === undefined || i.project === apiProject));
   useEffect(() => {
     if (storeInstance) setInstance(storeInstance);
   }, [storeInstance, name]);
@@ -113,21 +117,16 @@ export function InstanceDetailPage() {
     };
   }, [moreOpen]);
 
-  const setState = async (action: "start" | "stop" | "restart") => {
-    try {
-      await instancesApi.setState(name, action, false, instance?.project);
-      toast("info", `Requested ${action} for ${name}`);
-    } catch (err) {
-      toast("danger", err instanceof Error ? err.message : `${action} failed`);
-    }
-  };
+  const setState = (action: "start" | "stop" | "restart") => void requestInstanceState(name, action, instance?.project);
+
+  const projectSearch = explicitProject ? `?project=${encodeURIComponent(explicitProject)}` : "";
 
   const confirmDelete = async () => {
     setDeleting(true);
     try {
-      await instancesApi.delete(name, instance?.project);
+      await waitForResult(await instancesApi.delete(name, instance?.project), "Delete failed");
       toast("success", `Deleted ${name}`);
-      navigate("/instances");
+      navigate("/instances", { state: SKIP_UNSAVED_GUARD });
     } catch (err) {
       toast("danger", err instanceof Error ? err.message : "Delete failed");
       setDeleting(false);
@@ -209,7 +208,7 @@ export function InstanceDetailPage() {
         actions={[
           ...(activeTab === "config" && configActions
             ? [
-                <Button key="save" size="sm" variant="secondary" data-testid="config-save" disabled={!configActions.dirty} onClick={() => void configActions.save()}><Check size={14} /> Save</Button>,
+                <Button key="save" size="sm" variant="secondary" data-testid="config-save" disabled={!configActions.dirty} loading={configActions.saving} onClick={() => void configActions.save()}><Check size={14} /> Save</Button>,
                 <Button key="cancel" size="sm" variant="ghost" data-testid="config-cancel" onClick={configActions.cancel}><X size={14} /> Cancel</Button>,
                 <Button key="config-delete" size="sm" variant="ghost" data-testid="config-delete" disabled={configActions.selectedCount === 0} onClick={configActions.removeSelected}><Trash2 size={14} /> Delete</Button>,
                 <span key="divider" className="mx-1 h-5 w-px bg-border" />,
@@ -311,7 +310,7 @@ export function InstanceDetailPage() {
         <SplitPane
           initial={20}
           min={12}
-          left={<VerticalTabs tabs={tabs} active={activeTab} onChange={(key) => navigate(`/instances/${name}/${key}`)} />}
+          left={<VerticalTabs tabs={tabs} active={activeTab} onChange={(key) => navigate(`/instances/${name}/${key}${projectSearch}`)} />}
           right={
             <div className="h-full overflow-auto">
               {activeTab === "overview" && <OverviewTab instance={instance} />}
@@ -330,7 +329,7 @@ export function InstanceDetailPage() {
       <ConfirmDialog
         open={deleteOpen}
         title={`Delete ${name}`}
-        body="This will permanently delete the instance. This cannot be undone."
+        body={`This will permanently delete ${name} from project ${instance.project}. This cannot be undone.`}
         confirmLabel="Delete"
         tone="danger"
         loading={deleting}
@@ -338,7 +337,7 @@ export function InstanceDetailPage() {
         onCancel={() => setDeleteOpen(false)}
       />
 
-      <RenameInstanceDialog open={renameOpen} onClose={() => setRenameOpen(false)} name={name} project={instance.project} onRenamed={(newName) => navigate(`/instances/${newName}`)} />
+      <RenameInstanceDialog open={renameOpen} onClose={() => setRenameOpen(false)} name={name} project={instance.project} onRenamed={(newName) => navigate(`/instances/${newName}${projectSearch}`, { state: SKIP_UNSAVED_GUARD })} />
       <CopyInstanceDialog open={copyOpen} onClose={() => setCopyOpen(false)} name={name} project={instance.project} defaultPool={instance.devices.root?.pool} />
       <MoveInstanceDialog
         open={moveOpen}

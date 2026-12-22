@@ -124,7 +124,7 @@ export function ProfilesPage({ registerBar }: { registerBar?: (bar: BarState | n
     if (!editing) return;
     setBusy(true);
     try {
-      await infraApi.updateProfile(editing.name, { description, config });
+      await infraApi.updateProfile(editing.name, { description, config, devices: editing.devices });
       toast("success", `Profile ${editing.name} saved`);
       setEditing(null);
       refresh();

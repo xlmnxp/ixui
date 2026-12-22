@@ -16,6 +16,7 @@ import { PageBar } from "../components/page-bar";
 import { Window } from "../components/window";
 import type { BarState } from "../components/page-bar";
 import { toast } from "../components/toast";
+import { waitForResult } from "../lib/operation-result";
 
 interface VolumeRef {
   pool: string;
@@ -444,7 +445,7 @@ export function StoragePage({ registerBar }: { registerBar?: (bar: BarState | nu
       let index = 0;
       while (devices[`disk${index}`]) index++;
       devices[`disk${index}`] = { type: "disk", pool: attachTarget.pool, source: attachTarget.name, path: `/mnt/${attachTarget.name}` };
-      await instancesApi.mergeUpdate(instance.name, { devices });
+      await waitForResult(await instancesApi.mergeUpdate(instance.name, { devices }), "Attach failed");
       toast("success", `Volume ${attachTarget.name} attached to ${instance.name}`);
       setAttachTarget(null);
     } catch (err) {

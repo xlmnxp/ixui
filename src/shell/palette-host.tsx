@@ -1,8 +1,7 @@
 import { useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { CommandPalette } from "../components/command-palette";
-import { toast } from "../components/toast";
-import { instancesApi } from "../api";
+import { requestInstanceState } from "../lib/instance-actions";
 import { buildCommands } from "../lib/palette";
 import { instancesStore } from "../state/instances";
 import { projectsStore, setCurrentProject } from "../state/projects";
@@ -44,12 +43,7 @@ export function PaletteHost() {
             `console-${i.name}`,
             "width=1000,height=640"
           ),
-        instanceAction: (i, action) => {
-          instancesApi
-            .setState(i.name, action, false, i.project)
-            .then(() => toast("info", `Requested ${action} for ${i.name}`))
-            .catch((err: unknown) => toast("danger", err instanceof Error ? err.message : `${action} failed`));
-        },
+        instanceAction: (i, action) => void requestInstanceState(i.name, action, i.project),
       }),
     [instances, projects, navigate],
   );

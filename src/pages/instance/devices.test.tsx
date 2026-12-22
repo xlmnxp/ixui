@@ -221,4 +221,47 @@ describe("DevicesTab", () => {
       }), undefined)
     );
   });
+
+  it("saves a nic that uses a managed network", async () => {
+    const user = userEvent.setup();
+    const { instancesApi } = await import("../../api");
+    vi.mocked(instancesApi.update).mockClear();
+    devices = { eth0: { type: "nic", network: "incusbr0" } };
+    renderTab();
+    await user.click(await screen.findByTestId("device-edit-eth0"));
+    await user.click(screen.getByTestId("device-save"));
+    await waitFor(() => expect(instancesApi.update).toHaveBeenCalledWith("web1", expect.objectContaining({ devices: { eth0: { type: "nic", network: "incusbr0" } } }), undefined));
+  });
+
+  it("saves a disk that has a source but no pool", async () => {
+    const user = userEvent.setup();
+    const { instancesApi } = await import("../../api");
+    vi.mocked(instancesApi.update).mockClear();
+    devices = { cloud: { type: "disk", source: "cloud-init:config" } };
+    renderTab();
+    await user.click(await screen.findByTestId("device-edit-cloud"));
+    await user.click(screen.getByTestId("device-save"));
+    await waitFor(() => expect(instancesApi.update).toHaveBeenCalled());
+  });
+
+  it("refuses to overwrite an existing device when adding or renaming", async () => {
+    const user = userEvent.setup();
+    const { instancesApi } = await import("../../api");
+    vi.mocked(instancesApi.update).mockClear();
+    devices = { eth0: { type: "nic", network: "a" }, eth1: { type: "nic", network: "b" } };
+    renderTab();
+    await screen.findByTestId("device-row-eth0");
+    act(() => actions!.add());
+    await user.type(screen.getByTestId("device-name"), "eth0");
+    await user.selectOptions(screen.getByTestId("device-type"), "gpu");
+    await user.click(screen.getByTestId("device-save"));
+    expect(screen.getByTestId("device-error")).toHaveTextContent(/already exists/);
+    await user.click(screen.getByText("Cancel"));
+    await user.click(screen.getByTestId("device-edit-eth1"));
+    await user.clear(screen.getByTestId("device-name"));
+    await user.type(screen.getByTestId("device-name"), "eth0");
+    await user.click(screen.getByTestId("device-save"));
+    expect(screen.getByTestId("device-error")).toHaveTextContent(/already exists/);
+    expect(instancesApi.update).not.toHaveBeenCalled();
+  });
 });

@@ -5,12 +5,15 @@ import { KeyValueEditor } from "../../components/key-value-editor";
 import { Loading } from "../../components/loading";
 import { toast } from "../../components/toast";
 import { validateConfigKey } from "../../lib/config";
+import { waitForResult } from "../../lib/operation-result";
+import { unsavedStore } from "../../state/unsaved";
 
 export interface ConfigActions {
   save: () => Promise<void>;
   cancel: () => void;
   removeSelected: () => void;
   dirty: boolean;
+  saving: boolean;
   selectedCount: number;
 }
 
@@ -28,6 +31,7 @@ export function ConfigTab({ instanceName, project, registerActions }: ConfigTabP
   const [initialDescription, setInitialDescription] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
+  const [saving, setSaving] = useState(false);
 
   const refresh = useCallback(() => {
     instancesApi.get(instanceName, project).then((i) => {
@@ -48,6 +52,11 @@ export function ConfigTab({ instanceName, project, registerActions }: ConfigTabP
     [config, initialConfig, description, initialDescription]
   );
 
+  useEffect(() => {
+    unsavedStore.setState(dirty);
+    return () => unsavedStore.setState(false);
+  }, [dirty]);
+
   const save = useCallback(async () => {
     const nextErrors: Record<string, string> = {};
     for (const key of Object.keys(config)) {
@@ -56,13 +65,16 @@ export function ConfigTab({ instanceName, project, registerActions }: ConfigTabP
     }
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
+    setSaving(true);
     try {
-      await instancesApi.mergeUpdate(instanceName, { config, description }, project);
+      await waitForResult(await instancesApi.mergeUpdate(instanceName, { config, description }, project), "Save failed");
       toast("success", "Configuration saved");
       setInitialConfig(config);
       setInitialDescription(description);
     } catch (err) {
       toast("danger", err instanceof Error ? err.message : "Save failed");
+    } finally {
+      setSaving(false);
     }
   }, [instanceName, config, description, project]);
 
@@ -90,9 +102,9 @@ export function ConfigTab({ instanceName, project, registerActions }: ConfigTabP
   }, [config, selectedKeys]);
 
   useEffect(() => {
-    registerActions?.({ save, cancel, removeSelected, dirty, selectedCount: selectedKeys.length });
+    registerActions?.({ save, cancel, removeSelected, dirty, saving, selectedCount: selectedKeys.length });
     return () => registerActions?.(null);
-  }, [registerActions, save, cancel, removeSelected, dirty, selectedKeys.length]);
+  }, [registerActions, save, cancel, removeSelected, dirty, saving, selectedKeys.length]);
 
 
   if (!instance) return <Loading dataTestId="config-tab" label="Loading configuration…" />;

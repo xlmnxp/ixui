@@ -82,7 +82,7 @@ export class InstancesApi {
     );
   }
 
-  delete(name: string, project?: string): Promise<void> {
+  delete(name: string, project?: string): Promise<AsyncResponse | null> {
     return this.client.delete(`/instances/${name}${projectQueryFor(name, project)}`);
   }
 
@@ -140,11 +140,12 @@ export class InstancesApi {
     return this.client.post(`/instances/${name}/snapshots${projectQueryFor(name, project)}`, { name: snapName, stateful });
   }
 
+  /** Restoring is an update of the instance; a PUT on the snapshot itself only edits its expiry. */
   restoreSnapshot(name: string, snapName: string, project?: string): Promise<AsyncResponse | null> {
-    return this.client.put(`/instances/${name}/snapshots/${snapName}${projectQueryFor(name, project)}`, { restore: true });
+    return this.client.put(`/instances/${name}${projectQueryFor(name, project)}`, { restore: snapName });
   }
 
-  deleteSnapshot(name: string, snapName: string, project?: string): Promise<void> {
+  deleteSnapshot(name: string, snapName: string, project?: string): Promise<AsyncResponse | null> {
     return this.client.delete(`/instances/${name}/snapshots/${snapName}${projectQueryFor(name, project)}`);
   }
 
