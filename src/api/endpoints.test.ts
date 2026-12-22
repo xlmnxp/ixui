@@ -1,4 +1,4 @@
-import { instancesApi, infraApi, serverApi, operationsApi, clusterApi, certificatesApi, backupsApi, filesApi, resourcesApi, warningsApi, networkExtrasApi, volumesApi } from "./index";
+import { eventsUrl, instancesApi, infraApi, serverApi, operationsApi, clusterApi, certificatesApi, backupsApi, filesApi, resourcesApi, warningsApi, networkExtrasApi, volumesApi } from "./index";
 import { setProjectProvider } from "./client";
 import { fetchCatalog, type SimplestreamsCatalog } from "./simplestreams";
 
@@ -722,5 +722,17 @@ describe("API endpoints", () => {
       await clusterApi.createJoinToken("new-node");
       expect(JSON.parse(fetchMock.mock.calls[0]![1]!.body as string)).toEqual({ server_name: "new-node", groups: [] });
     });
+  });
+
+  it("operations list flattens the groups by status", async () => {
+    const groups = { running: [{ id: "a" }], failure: [{ id: "b" }, { id: "c" }] };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(200, { type: "sync", metadata: groups })));
+    expect((await operationsApi.list()).map((o) => o.id)).toEqual(["a", "b", "c"]);
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(200, { type: "sync", metadata: {} })));
+    expect(await operationsApi.list()).toEqual([]);
+  });
+
+  it("subscribes to events of every project", () => {
+    expect(eventsUrl()).toContain("all-projects=true");
   });
 });

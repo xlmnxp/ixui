@@ -146,6 +146,8 @@ export interface Operation {
   created_at: string;
   updated_at: string;
   may_cancel: boolean;
+  /** Cluster member that ran it. */
+  location?: string;
   err?: string;
   resources?: Record<string, string[]>;
   metadata?: Record<string, unknown>;

@@ -18,6 +18,9 @@ import { isOperationRunning, operationProgress, operationProgressText } from "..
 import { PageBar } from "../components/page-bar";
 import type { BarState } from "../components/page-bar";
 import { toast } from "../components/toast";
+import { ResourceLink } from "../components/resource-link";
+import { LoadError } from "../components/load-error";
+import { operationTargets } from "../lib/resource-ref";
 
 const statusTones: Record<OperationStatus, BadgeTone> = {
   Running: "info",
@@ -32,6 +35,7 @@ export function OperationsPage({ registerBar }: { registerBar?: (bar: BarState |
   const liveOperations = useStore(operationsStore);
   const [denied, setDenied] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   // Merge operations seen on the event stream (which the daemon prunes from the
   // REST list once finished) with the fetched list.
@@ -45,9 +49,13 @@ export function OperationsPage({ registerBar }: { registerBar?: (bar: BarState |
   const refresh = useCallback(() => {
     void operationsApi
       .list()
-      .then(setOperations)
+      .then((list) => {
+        setOperations(list);
+        setError(null);
+      })
       .catch((err: unknown) => {
         if (err instanceof ApiError && err.status === 403) setDenied(true);
+        else setError(err instanceof Error ? err.message : "Unknown error");
       })
       .finally(() => setLoading(false));
   }, []);
@@ -83,6 +91,22 @@ export function OperationsPage({ registerBar }: { registerBar?: (bar: BarState |
         sortValue: (o) => o.description,
         render: (o) => <span className="font-medium">{o.description || o.id}</span>,
       },
+      {
+        key: "target",
+        header: "Target",
+        sortValue: (o) => operationTargets(o)[0]?.name ?? "",
+        render: (o) => {
+          const [target, ...others] = operationTargets(o);
+          if (!target) return "—";
+          return (
+            <span title={`${target.kind} in project ${target.project}`}>
+              <ResourceLink resource={target} />
+              {others.length > 0 && <span className="text-text-tertiary"> +{others.length}</span>}
+            </span>
+          );
+        },
+      },
+      { key: "location", header: "Member", sortValue: (o) => o.location ?? "", render: (o) => (o.location && o.location !== "none" ? o.location : "—") },
       { key: "class", header: "Class", render: (o) => o.class },
       {
         key: "status",
@@ -160,6 +184,8 @@ export function OperationsPage({ registerBar }: { registerBar?: (bar: BarState |
           {!registerBar && <PageBar title="Operations" actions={barActions} />}
           {loading ? (
             <Loading dataTestId="operations-loading" label="Loading operations…" />
+          ) : error !== null && merged.length === 0 ? (
+            <LoadError what="operations" message={error} onRetry={refresh} />
           ) : merged.length === 0 ? (
             <EmptyState title="No operations" description="Operations appear here while they run; finished ones are pruned by the server." />
           ) : (

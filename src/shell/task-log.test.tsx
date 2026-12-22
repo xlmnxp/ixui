@@ -53,4 +53,10 @@ describe("TaskLog progress", () => {
     render(<TaskLog collapsed onToggle={() => {}} />);
     expect(screen.getByTestId("task-log")).toHaveTextContent("Operations (2) · 64%");
   });
+
+  it("names the instance an operation belongs to", () => {
+    operationsStore.setState([op({ id: "op1", description: "Starting instance", status: "Failure", err: "boom", resources: { instances: ["/1.0/instances/web1"] } })]);
+    render(<TaskLog collapsed={false} onToggle={() => {}} />);
+    expect(screen.getByTestId("tasklog-entry")).toHaveTextContent("web1");
+  });
 });

@@ -151,4 +151,23 @@ describe("initRealtime", () => {
       expect(instancesStore.getState()).toEqual({});
     });
   });
+
+  it("remembers failed operations and forgets them when the instance is deleted", async () => {
+    const { failuresStore } = await import("./failures");
+    failuresStore.setState([]);
+    const { stream, emit } = fakeStream();
+    initRealtime(stream);
+    emit({ type: "operation", timestamp: "t", metadata: { ...operation("op1", "Failure", { instances: ["/1.0/instances/web1"] }), err: "boom" } });
+    expect(failuresStore.getState()).toMatchObject([{ instance: "web1", project: "default", err: "boom" }]);
+    emit({ type: "lifecycle", timestamp: "t", metadata: { action: "instance-deleted", source: "/1.0/instances/web1" } });
+    expect(failuresStore.getState()).toEqual([]);
+  });
+
+  it("limits an event without a project to the default project", () => {
+    const { stream, emit } = fakeStream();
+    instancesStore.setState({ "default/web1": instance("web1", "default", "Stopped"), "prod/web1": instance("web1", "prod", "Stopped") });
+    initRealtime(stream);
+    emit({ type: "lifecycle", timestamp: "t", metadata: { action: "instance-deleted", source: "/1.0/instances/web1" } });
+    expect(Object.keys(instancesStore.getState())).toEqual(["prod/web1"]);
+  });
 });

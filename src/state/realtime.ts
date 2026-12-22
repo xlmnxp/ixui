@@ -1,6 +1,7 @@
 import { operationsStore, applyOperationEvent } from "./operations";
 import { instancesStore, applyInstanceLifecycle, instanceNameFromSource, projectFromSource } from "./instances";
 import { recordActivity } from "./activity";
+import { clearFailures, recordOperationResult } from "./failures";
 import { instancesApi } from "../api";
 import { registerInstanceProject, unregisterInstanceProject } from "../api/client";
 import type { EventStream } from "../api/events";
@@ -12,6 +13,7 @@ export function initRealtime(stream: EventStream): () => void {
       const operation = event.metadata as Operation | null;
       if (!operation?.id) return;
       operationsStore.setState((prev) => applyOperationEvent(prev, { id: operation.id, operation }));
+      recordOperationResult(operation);
       if ((operation.status === "Success" || operation.status === "Failure") && operation.resources?.instances) {
         for (const resource of operation.resources.instances) {
           const instanceName = instanceNameFromSource(resource);
@@ -45,12 +47,14 @@ export function initRealtime(stream: EventStream): () => void {
         requestor?: { username?: string; address?: string } | null;
       };
       const name = instanceNameFromSource(meta.source);
-      const project = projectFromSource(meta.source);
+      const project = projectFromSource(meta.source) ?? "default"; // the daemon omits the default project
       if (name) {
-        if (meta.action === "instance-deleted") unregisterInstanceProject(name, project ?? undefined);
-        else if (project) registerInstanceProject(name, project);
+        if (meta.action === "instance-deleted") {
+          unregisterInstanceProject(name, project);
+          clearFailures(name, project);
+        } else registerInstanceProject(name, project);
         if (meta.action === "instance-renamed" && meta.context?.old_name) {
-          unregisterInstanceProject(meta.context.old_name, project ?? undefined);
+          unregisterInstanceProject(meta.context.old_name, project);
         }
       }
       recordActivity(meta, event.timestamp);

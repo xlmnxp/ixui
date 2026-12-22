@@ -10,8 +10,12 @@ export class OperationsApi {
     return pathOrId.includes("/") ? pathOrId.slice(pathOrId.lastIndexOf("/") + 1) : pathOrId;
   }
 
-  list(): Promise<Operation[]> {
-    return this.client.list<Operation>("/operations", projectListParam());
+  /** The daemon groups this one listing by status: {"running": [...], "failure": [...]}. */
+  async list(): Promise<Operation[]> {
+    const { project } = projectListParam();
+    const query = project === undefined ? "all-projects=true" : `project=${encodeURIComponent(project)}`;
+    const groups = await this.client.get<Record<string, Operation[]> | null>(`/operations?${query}&recursion=1`);
+    return Object.values(groups ?? {}).flat();
   }
 
   get(id: string): Promise<Operation> {

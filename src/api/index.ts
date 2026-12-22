@@ -29,9 +29,10 @@ export const networkExtrasApi = new NetworkExtrasApi(api);
 export const volumesApi = new VolumesApi(api);
 export const authApi = new AuthApi(api);
 
+/** Without all-projects the daemon only sends events of the default project. */
 export function eventsUrl(): string {
   const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
-  return `${proto}//${window.location.host}/1.0/events?type=operation,lifecycle,logging`;
+  return `${proto}//${window.location.host}/1.0/events?type=operation,lifecycle,logging&all-projects=true`;
 }
 
 export const eventStream = new EventStream(eventsUrl());

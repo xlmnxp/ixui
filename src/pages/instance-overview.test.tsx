@@ -2,6 +2,9 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { OverviewTab } from "./instance-overview";
 import type { Instance } from "../api/types";
 import { metricsStore } from "../state/metrics";
+import { MemoryRouter } from "react-router-dom";
+import { failuresStore } from "../state/failures";
+import { clusterApi } from "../api";
 
 const instance = (type: Instance["type"]): Instance => ({
   name: "web1",
@@ -32,6 +35,7 @@ vi.mock("../api", () => ({
       },
     }),
   },
+  clusterApi: { listMembers: vi.fn().mockResolvedValue([]) },
   resourcesApi: {
     get: vi.fn().mockResolvedValue({ cpu: { total: 8 }, memory: { total: 17179869184, used: 0 } }),
     getMemberResources: vi.fn().mockResolvedValue({ cpu: { total: 8 }, memory: { total: 17179869184, used: 0 } }),
@@ -143,5 +147,47 @@ describe("OverviewTab", () => {
     expect(screen.getByText("1 GiB / 4 GiB")).toBeInTheDocument();
     expect(screen.getByText("40.0%")).toBeInTheDocument();
     expect(screen.getByText("512 MiB / 16 GiB")).toBeInTheDocument();
+  });
+});
+
+describe("OverviewTab problems", () => {
+  const show = (over: Partial<Instance> = {}) =>
+    render(<MemoryRouter><OverviewTab instance={{ ...instance("container"), ...over }} /></MemoryRouter>);
+  const failure = { id: "f1", instance: "web1", project: "default", description: "Starting instance", err: "pool offline", at: "2026-01-01T00:00:00Z" };
+  beforeEach(() => failuresStore.setState([]));
+  afterEach(() => failuresStore.setState([]));
+
+  it("shows nothing for a healthy instance", () => {
+    show();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("shows the last failure with a link to the logs, and can dismiss it", () => {
+    failuresStore.setState([failure, { ...failure, id: "f2", project: "prod", err: "someone else's" }]);
+    show({ status: "Stopped" });
+    expect(screen.getByRole("alert")).toHaveTextContent("Starting instance");
+    expect(screen.getByRole("alert")).toHaveTextContent("pool offline");
+    expect(screen.queryByText(/someone else/)).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /logs/i })).toHaveAttribute("href", "/instances/web1/logs?project=default");
+    fireEvent.click(screen.getByTestId("failure-dismiss"));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(failuresStore.getState()).toHaveLength(1);
+  });
+
+  it("blames the offline cluster member when that is the cause", async () => {
+    vi.mocked(clusterApi.listMembers).mockResolvedValueOnce([{ server_name: "node-3", status: "Offline", message: "No heartbeat for 4m" }] as never);
+    show({ status: "Error", location: "node-3" });
+    expect(await screen.findByText(/node-3 is offline/)).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("No heartbeat for 4m");
+  });
+
+  it("points an unexplained error to the logs", async () => {
+    show({ status: "Error" });
+    expect(await screen.findByRole("alert")).toHaveTextContent(/did not give a reason/);
+  });
+
+  it("shows which member the instance runs on", () => {
+    show({ location: "node-2" });
+    expect(screen.getByRole("link", { name: "node-2" })).toHaveAttribute("href", "/members/node-2");
   });
 });

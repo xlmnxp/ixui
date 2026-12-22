@@ -46,18 +46,17 @@ export function applyInstanceLifecycle(
 ): Record<string, Instance> {
   const name = instanceNameFromSource(meta.source);
   if (!name) return state;
-  // Scope to the event's project when the source carries one; otherwise fall
-  // back to name-only matching (the daemon omits ?project for the default project).
-  const project = projectFromSource(meta.source);
+  // The daemon omits ?project for the default project.
+  const project = projectFromSource(meta.source) ?? "default";
   const matches = (instance: Instance): boolean =>
-    instance.name === name && (project === null || instance.project === project);
+    instance.name === name && instance.project === project;
   if (meta.action === "instance-renamed") {
     // The source carries the NEW name; the old name comes from the event context.
     const oldName = meta.context?.old_name;
     if (!oldName) return state;
     const next: Record<string, Instance> = {};
     for (const [key, instance] of Object.entries(state)) {
-      if (instance.name === oldName && (project === null || instance.project === project)) {
+      if (instance.name === oldName && instance.project === project) {
         next[`${instance.project}/${name}`] = { ...instance, name };
       } else {
         next[key] = instance;

@@ -1,64 +1,50 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
 import { WarningsPage } from "./warnings";
 import { ApiError } from "../api/client";
 
-vi.mock("../api", () => ({
-  warningsApi: {
-    list: vi.fn().mockResolvedValue([
-      {
-        uuid: "w1",
-        location: "none",
-        node: "",
-        project: "default",
-        entity_type: "instance",
-        entity_id: "web1",
-        type: "disk-usage",
-        message: "Instance web1 exceeds disk usage",
-        status: "New",
-        severity: "high",
-        first_seen_at: "2026-08-12T08:00:00Z",
-        last_seen_at: "2026-08-12T08:30:00Z",
-        last_updated_at: "2026-08-12T08:30:00Z",
-      },
-      {
-        uuid: "w2",
-        location: "none",
-        node: "",
-        project: "default",
-        entity_type: "instance",
-        entity_id: "db1",
-        type: "custom",
-        message: "Instance db1 is offline",
-        status: "Acknowledged",
-        severity: "critical",
-        first_seen_at: "2026-08-11T08:00:00Z",
-        last_seen_at: "2026-08-11T08:30:00Z",
-        last_updated_at: "2026-08-11T08:30:00Z",
-      },
-    ]),
-    ack: vi.fn().mockResolvedValue(undefined),
-  },
-}));
+vi.mock("../api", () => {
+  const warning = { project: "", location: "node-1", count: 1, first_seen_at: "2026-08-12T08:00:00Z", last_seen_at: "2026-08-12T08:30:00Z" };
+  return {
+    warningsApi: {
+      list: vi.fn().mockResolvedValue([
+        { ...warning, uuid: "w2", type: "Instance type not operational", last_message: "KVM missing", status: "acknowledged", severity: "low", entity_url: "" },
+        { ...warning, uuid: "w1", type: "Offline cluster member", last_message: "No heartbeat", status: "new", severity: "high", count: 12, entity_url: "/1.0/cluster/members/node-3" },
+        { ...warning, uuid: "w3", type: "Instance autostart failure", last_message: "", status: "resolved", severity: "moderate", entity_url: "/1.0/instances/web1?project=prod" },
+      ]),
+      ack: vi.fn().mockResolvedValue(undefined),
+    },
+  };
+});
+
+const renderPage = () => render(<MemoryRouter><WarningsPage /></MemoryRouter>);
 
 describe("WarningsPage", () => {
-  it("lists warnings with severity, entity, and status", async () => {
-    render(<WarningsPage />);
-    expect(await screen.findByText("Instance web1 exceeds disk usage")).toBeInTheDocument();
-    expect(screen.getByText("high")).toBeInTheDocument();
-    expect(screen.getByText("critical")).toBeInTheDocument();
-    expect(screen.getByText("instance: web1")).toBeInTheDocument();
-    expect(screen.getByText("New")).toBeInTheDocument();
-    expect(screen.getByText("Acknowledged")).toBeInTheDocument();
+  it("shows what Incus reports, with links to the affected resource", async () => {
+    renderPage();
+    expect(await screen.findByText("No heartbeat")).toBeInTheDocument();
+    expect(screen.getByText("Offline cluster member")).toBeInTheDocument();
+    expect(screen.getByText("12")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "node-3" })).toHaveAttribute("href", "/members/node-3");
+    expect(screen.getByRole("link", { name: "web1" })).toHaveAttribute("href", "/instances/web1?project=prod");
+    expect(screen.queryByText(/undefined/)).not.toBeInTheDocument();
+  });
+
+  it("lists new warnings first and only offers to acknowledge those", async () => {
+    renderPage();
+    await screen.findByText("No heartbeat");
+    expect(screen.getAllByRole("row")[1]).toHaveTextContent("Offline cluster member");
+    expect(screen.getByTestId("warning-ack-w1")).toBeInTheDocument();
+    expect(screen.queryByTestId("warning-ack-w2")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("warning-ack-w3")).not.toBeInTheDocument();
   });
 
   it("acks a warning and refreshes the list", async () => {
-    const user = userEvent.setup();
     const { warningsApi } = await import("../api");
     vi.mocked(warningsApi.list).mockClear();
-    render(<WarningsPage />);
-    await screen.findByText("Instance web1 exceeds disk usage");
-    await user.click(screen.getByTestId("warning-ack-w1"));
+    renderPage();
+    await userEvent.click(await screen.findByTestId("warning-ack-w1"));
     await waitFor(() => expect(warningsApi.ack).toHaveBeenCalledWith("w1"));
     await waitFor(() => expect(warningsApi.list).toHaveBeenCalledTimes(2));
   });
@@ -66,8 +52,17 @@ describe("WarningsPage", () => {
   it("shows permission denied instead of crashing on 403", async () => {
     const { warningsApi } = await import("../api");
     vi.mocked(warningsApi.list).mockRejectedValueOnce(new ApiError(403, 403, "denied"));
-    render(<WarningsPage />);
+    renderPage();
     expect(await screen.findByTestId("permission-denied")).toBeInTheDocument();
-    expect(screen.getByText("Permission denied")).toBeInTheDocument();
+  });
+
+  it("does not claim there are no warnings when loading fails, and can retry", async () => {
+    const { warningsApi } = await import("../api");
+    vi.mocked(warningsApi.list).mockRejectedValueOnce(new Error("daemon unreachable"));
+    renderPage();
+    expect(await screen.findByText("daemon unreachable")).toBeInTheDocument();
+    expect(screen.queryByText("No warnings")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByTestId("load-retry"));
+    expect(await screen.findByText("No heartbeat")).toBeInTheDocument();
   });
 });
