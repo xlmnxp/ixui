@@ -91,6 +91,22 @@
   100% { transform: translateX(400%); }
 }
 
+/* Our own chevron: the browser's arrow ignores padding and hugs the right edge.
+   Sized in em so it fits both form fields and compact table cells. The colors
+   are --color-text-secondary per theme, since an SVG image cannot read tokens. */
+.select-arrow {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b5b1ab' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.5em center;
+  background-size: 1.15em;
+  padding-right: 2.1em;
+}
+
+:root[data-theme="light"] .select-arrow {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234a4742' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
 /* Field validation message slides in under the control. */
 @keyframes field-error-in {
   from {
