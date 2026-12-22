@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import { Tree } from "../components/tree";
 import { ChevronDown, ChevronRight, Monitor, Moon, RefreshCw, Search, Sun } from "lucide-react";
 import { CollapseAllIcon } from "../components/collapse-all-icon";
@@ -11,6 +11,7 @@ import { useTreeData } from "./use-tree-data";
 import { currentProjectStore } from "../state/projects";
 import { uiTitleStore } from "../state/ui-title";
 import { useStore } from "../state/store";
+import { identitiesSupportedStore } from "../state/server-env";
 import { versionLabel, versionTitle } from "../lib/version";
 import { cycleTheme, themeStore } from "../state/theme";
 import { createInstanceRequestStore, setPaletteOpen } from "../state/ui-actions";
@@ -21,10 +22,10 @@ import type { Instance } from "../api/types";
 export function Sidebar() {
   const asideRef = useRef<HTMLElement>(null);
   const location = useLocation();
-  const navigate = useNavigate();
   const project = useStore(currentProjectStore);
   const uiTitle = useStore(uiTitleStore);
   const theme = useStore(themeStore);
+  const showIdentities = useStore(identitiesSupportedStore);
   const { members, instancesByMember, unassigned, reload } = useTreeData();
   const [wizardOpen, setWizardOpen] = useState(false);
   const [wizardTarget, setWizardTarget] = useState<string | undefined>(undefined);
@@ -47,6 +48,7 @@ export function Sidebar() {
     members,
     instancesByMember,
     unassigned,
+    showIdentities,
     onCreate: (target) => { setWizardTarget(target); setWizardOpen(true); },
     onInstanceMenu: (instance, e) => setCtxMenu({ instance, x: e.clientX, y: e.clientY }),
   });
@@ -57,7 +59,6 @@ export function Sidebar() {
   else if (p === "/" ) selectedId = `project-${project}`;
   else if (p.startsWith("/members/")) selectedId = `member-${p.split("/")[2] ?? ""}`;
   else if (p.startsWith("/instances/")) selectedId = `instance-${p.split("/")[2] ?? ""}`;
-  else if (p === "/gallery") selectedId = "gallery";
   else if (p === "/operations") selectedId = "admin-operations";
   else if (p === "/activity") selectedId = "admin-activity";
   else if (p === "/warnings") selectedId = "admin-warnings";
@@ -67,24 +68,6 @@ export function Sidebar() {
   else if (p === "/certificates") selectedId = "admin-certificates";
   else if (p === "/identities") selectedId = "admin-identities";
   else if (p === "/network-acls") selectedId = "network-acls";
-
-  const routeFor = (id: string): string => {
-    if (id === "dashboard") return "/dashboard";
-    if (id === "gallery") return "/gallery";
-    if (id === "admin-operations") return "/operations";
-    if (id === "admin-activity") return "/activity";
-    if (id === "admin-warnings") return "/warnings";
-    if (id === "system-projects") return "/projects";
-    if (id === "admin-settings") return "/settings";
-    if (id === "admin-cluster-groups") return "/cluster-groups";
-    if (id === "admin-certificates") return "/certificates";
-    if (id === "admin-identities") return "/identities";
-    if (id === "network-acls") return "/network-acls";
-    if (id.startsWith("project-")) return "/";
-    if (id.startsWith("member-")) return `/members/${id.slice(7)}`;
-    if (id.startsWith("instance-")) return `/instances/${id.slice(9)}`;
-    return "/";
-  };
 
   return (
     <aside ref={asideRef} className="flex h-full flex-col border-r border-border bg-sidebar" data-testid="sidebar">
@@ -172,7 +155,7 @@ export function Sidebar() {
       </div>
       {sectionOpen && (
         <div id="tree-section" className="min-h-0 flex-1 overflow-y-auto pb-2" data-testid="tree-section">
-          <Tree key={treeEpoch} nodes={nodes} selectedId={selectedId} onSelect={(id) => navigate(routeFor(id))} initialExpanded={treeExpanded} />
+          <Tree key={treeEpoch} nodes={nodes} selectedId={selectedId} initialExpanded={treeExpanded} />
         </div>
       )}
       <div className="shrink-0 border-t border-border px-3 py-1 text-[10px] text-text-tertiary" data-testid="app-version" title={versionTitle()}>

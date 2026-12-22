@@ -198,7 +198,7 @@ export function TabStrip({
           </button>
           <button
             type="button"
-            className="inline-flex items-center justify-center gap-2 rounded font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-400 disabled:cursor-not-allowed disabled:opacity-50 bg-accent-600 text-white hover:bg-accent-500 h-7 px-2.5 text-xs"
+            className="inline-flex items-center justify-center gap-2 rounded font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-400 disabled:cursor-not-allowed disabled:opacity-50 bg-accent-fill text-white hover:bg-accent-500 h-7 px-2.5 text-xs"
             onClick={saveTabName}
             data-testid={`${dataTestId}-rename-save`}
           >

@@ -16,6 +16,7 @@ import { Loading } from "../components/loading";
 import { PageBar } from "../components/page-bar";
 import type { BarState } from "../components/page-bar";
 import { toast } from "../components/toast";
+import { deleteEach } from "../lib/bulk-delete";
 
 /** Configured address for a family, or undefined when the network has none. */
 function prefixOf(network: Network, family: "ipv4" | "ipv6"): string | undefined {
@@ -86,14 +87,12 @@ export function NetworksPage({ registerBar }: { registerBar?: (bar: BarState | n
   const removeMany = async () => {
     setDeletingMany(true);
     try {
-      await Promise.all(selectedKeys.map((key) => infraApi.deleteNetwork(key)));
-      toast("success", `Deleted ${selectedKeys.length} network(s)`);
-      setSelectedKeys([]);
-      setDeleteManyOpen(false);
+      const left = await deleteEach("network", selectedKeys, (key) => infraApi.deleteNetwork(key));
+      setSelectedKeys(left);
       refresh();
-    } catch (err) {
-      toast("danger", err instanceof Error ? err.message : "Delete failed");
+    } finally {
       setDeletingMany(false);
+      setDeleteManyOpen(false);
     }
   };
 

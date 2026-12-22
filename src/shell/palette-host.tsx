@@ -7,6 +7,7 @@ import { instancesStore } from "../state/instances";
 import { projectsStore, setCurrentProject } from "../state/projects";
 import { paletteOpenStore, requestCreateInstance, setPaletteOpen } from "../state/ui-actions";
 import { useStore } from "../state/store";
+import { identitiesSupportedStore } from "../state/server-env";
 import type { Instance } from "../api/types";
 
 /** Mounts the Ctrl/Cmd+K command palette and wires it to app state. */
@@ -14,6 +15,7 @@ export function PaletteHost() {
   const open = useStore(paletteOpenStore);
   const instances = useStore(instancesStore);
   const projects = useStore(projectsStore);
+  const showIdentities = useStore(identitiesSupportedStore);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -35,6 +37,7 @@ export function PaletteHost() {
         navigate,
         setProject: setCurrentProject,
         createInstance: requestCreateInstance,
+        showIdentities,
         openTerminal: (i: Instance) =>
           window.open(`/ui/terminal/${i.name}?project=${encodeURIComponent(i.project)}`, `terminal-${i.name}`, "width=1000,height=640"),
         openConsole: (i: Instance) =>
@@ -45,7 +48,7 @@ export function PaletteHost() {
           ),
         instanceAction: (i, action) => void requestInstanceState(i.name, action, i.project),
       }),
-    [instances, projects, navigate],
+    [instances, projects, navigate, showIdentities],
   );
 
   return <CommandPalette open={open} onClose={() => setPaletteOpen(false)} commands={commands} />;

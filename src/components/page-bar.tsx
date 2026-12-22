@@ -15,9 +15,9 @@ export interface PageBarProps {
 
 export function PageBar({ title, actions, dataTestId = "page-bar", sticky = true }: PageBarProps) {
   return (
-    <div className={`flex h-10 shrink-0 items-center gap-2 border-b border-border bg-surface-900 px-3 ${sticky ? "sticky top-0 z-10" : ""}`} data-testid={dataTestId}>
-      <div className="min-w-0 truncate text-sm font-semibold text-text-primary">{title}</div>
-      {actions && actions.length > 0 && <div className="ml-auto flex items-center gap-1.5">{actions}</div>}
+    <div className={`flex min-h-10 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-border bg-surface-900 px-3 py-1 ${sticky ? "sticky top-0 z-10" : ""}`} data-testid={dataTestId}>
+      <div className="min-w-32 flex-1 truncate text-sm font-semibold text-text-primary">{title}</div>
+      {actions && actions.length > 0 && <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">{actions}</div>}
     </div>
   );
 }

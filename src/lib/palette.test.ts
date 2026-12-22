@@ -13,6 +13,7 @@ const deps = (instances: Instance[] = []) => ({
   openTerminal: vi.fn(),
   openConsole: vi.fn(),
   createInstance: vi.fn(),
+  showIdentities: false,
 });
 
 describe("fuzzyScore", () => {
@@ -53,8 +54,15 @@ describe("buildCommands / filterCommands", () => {
     const results = filterCommands(buildCommands(d), "web1");
     expect(results[0]!.id).toBe("instance-default/web1");
     results[0]!.run();
-    expect(d.navigate).toHaveBeenCalledWith("/instances/web1");
+    expect(d.navigate).toHaveBeenCalledWith("/instances/web1?project=default");
     expect(filterCommands(buildCommands(d), "settings")[0]!.label).toBe("Settings");
     expect(filterCommands(buildCommands(d), "qqqq")).toEqual([]);
+  });
+
+  it("offers identities only where the server supports them", () => {
+    const labels = (showIdentities: boolean) => buildCommands({ ...deps(), showIdentities }).map((c) => c.label);
+    expect(labels(false)).not.toContain("Identities & groups");
+    expect(labels(true)).toContain("Identities & groups");
+    expect(labels(false)).toContain("Component gallery");
   });
 });

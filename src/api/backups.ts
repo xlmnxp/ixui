@@ -27,7 +27,7 @@ export class BackupsApi {
     return this.client.post(`/instances/${instance}/backups${projectQueryFor(instance, project)}`, { name, ...options });
   }
 
-  delete(instance: string, name: string, project?: string): Promise<void> {
+  delete(instance: string, name: string, project?: string): Promise<AsyncResponse | SyncResponse | null> {
     return this.client.delete(`/instances/${instance}/backups/${name}${projectQueryFor(instance, project)}`);
   }
 

@@ -45,7 +45,7 @@ export function SegmentedControl<T extends string>({
               data-testid={`${dataTestId}-${option.value}`}
               onClick={() => onChange(option.value)}
               className={`flex items-center gap-1.5 rounded px-2.5 py-1 text-xs transition-colors ${
-                selected ? "bg-accent-600 font-medium text-white" : "text-text-secondary hover:text-text-primary"
+                selected ? "bg-accent-fill font-medium text-white" : "text-text-secondary hover:text-text-primary"
               }`}
             >
               {option.icon}

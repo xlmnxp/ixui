@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Activity, BookOpen, Boxes, Bug, Check, ExternalLink, Folder, KeyRound, ListTodo, Server, Palette, Gauge, History, Settings, SlidersHorizontal, ShieldCheck, TriangleAlert, Users } from "lucide-react";
+import { Activity, BookOpen, Boxes, Bug, Check, ExternalLink, Folder, KeyRound, ListTodo, Server, Gauge, History, Settings, SlidersHorizontal, ShieldCheck, TriangleAlert, Users } from "lucide-react";
 import type { MouseEvent as ReactMouseEvent, ReactNode } from "react";
 import type { TreeNode } from "../components/tree";
 import { Tooltip } from "../components/tooltip";
@@ -15,6 +15,8 @@ export interface TreeParams {
   unassigned: Instance[];
   onCreate?: (targetMember?: string) => void;
   onInstanceMenu?: (instance: Instance, e: ReactMouseEvent) => void;
+  /** The identities API is not part of every server. */
+  showIdentities?: boolean;
 }
 
 const instanceNode = (i: Instance, onMenu?: TreeParams["onInstanceMenu"]): TreeNode => ({
@@ -28,17 +30,18 @@ const instanceNode = (i: Instance, onMenu?: TreeParams["onInstanceMenu"]): TreeN
   label: (
     <span className="flex items-center gap-2">
       <InstanceIcon status={i.status} type={i.type} />
-      <Link to={`/instances/${i.name}?project=${encodeURIComponent(i.project)}`}>{i.name}</Link>
+      <Link tabIndex={-1} to={`/instances/${i.name}?project=${encodeURIComponent(i.project)}`}>{i.name}</Link>
     </span>
   ),
 });
 
-export function buildTree({ project, members, instancesByMember, unassigned, onCreate, onInstanceMenu }: TreeParams): TreeNode[] {
+export function buildTree({ project, members, instancesByMember, unassigned, onCreate, onInstanceMenu, showIdentities = false }: TreeParams): TreeNode[] {
   const isAll = project === ALL_PROJECTS;
 
   const createAction = (testId: string, target?: string): ReactNode => (
     <Tooltip label={target ? `New instance on ${target}` : "New instance"} side="top">
       <button
+        tabIndex={-1}
         data-testid={testId}
         onClick={(e) => { e.stopPropagation(); onCreate?.(target); }}
         className="rounded p-0.5 text-text-tertiary hover:bg-surface-600 hover:text-text-primary"
@@ -69,7 +72,7 @@ export function buildTree({ project, members, instancesByMember, unassigned, onC
               </span>
             )}
           </span>
-          <Link to={`/members/${m.server_name}`}>{m.server_name}</Link>
+          <Link tabIndex={-1} to={`/members/${m.server_name}`}>{m.server_name}</Link>
         </span>
       ),
       children: (instancesByMember[m.server_name] ?? [])
@@ -100,7 +103,7 @@ export function buildTree({ project, members, instancesByMember, unassigned, onC
       label: (
         <span className="flex items-center gap-2">
           <Gauge size={14} className="text-text-secondary" />
-          <Link to="/dashboard">Dashboard</Link>
+          <Link tabIndex={-1} to="/dashboard">Dashboard</Link>
         </span>
       ),
     },
@@ -110,7 +113,7 @@ export function buildTree({ project, members, instancesByMember, unassigned, onC
       label: (
         <span className="flex items-center gap-2">
           <Folder size={14} className="text-text-secondary" />
-          <Link to="/">{isAll ? "All projects" : project}</Link>
+          <Link tabIndex={-1} to="/">{isAll ? "All projects" : project}</Link>
         </span>
       ),
       children: memberNodes,
@@ -120,16 +123,7 @@ export function buildTree({ project, members, instancesByMember, unassigned, onC
       label: (
         <span className="flex items-center gap-2">
           <ShieldCheck size={14} className="text-text-secondary" />
-          <Link to="/network-acls">Network ACLs</Link>
-        </span>
-      ),
-    },
-    {
-      id: "gallery",
-      label: (
-        <span className="flex items-center gap-2">
-          <Palette size={14} className="text-text-secondary" />
-          <Link to="/gallery">Component Gallery</Link>
+          <Link tabIndex={-1} to="/network-acls">Network ACLs</Link>
         </span>
       ),
     },
@@ -147,7 +141,7 @@ export function buildTree({ project, members, instancesByMember, unassigned, onC
           label: (
             <span className="flex items-center gap-2">
               <Folder size={14} className="text-text-secondary" />
-              <Link to="/projects">Projects</Link>
+              <Link tabIndex={-1} to="/projects">Projects</Link>
             </span>
           ),
         },
@@ -156,7 +150,7 @@ export function buildTree({ project, members, instancesByMember, unassigned, onC
           label: (
             <span className="flex items-center gap-2">
               <Settings size={14} className="text-text-secondary" />
-              <Link to="/settings">Server settings</Link>
+              <Link tabIndex={-1} to="/settings">Server settings</Link>
             </span>
           ),
         },
@@ -165,7 +159,7 @@ export function buildTree({ project, members, instancesByMember, unassigned, onC
           label: (
             <span className="flex items-center gap-2">
               <Boxes size={14} className="text-text-secondary" />
-              <Link to="/cluster-groups">Cluster groups</Link>
+              <Link tabIndex={-1} to="/cluster-groups">Cluster groups</Link>
             </span>
           ),
         },
@@ -174,19 +168,19 @@ export function buildTree({ project, members, instancesByMember, unassigned, onC
           label: (
             <span className="flex items-center gap-2">
               <KeyRound size={14} className="text-text-secondary" />
-              <Link to="/certificates">Certificates</Link>
+              <Link tabIndex={-1} to="/certificates">Certificates</Link>
             </span>
           ),
         },
-        {
+        ...(showIdentities ? [{
           id: "admin-identities",
           label: (
             <span className="flex items-center gap-2">
               <Users size={14} className="text-text-secondary" />
-              <Link to="/identities">Identities & groups</Link>
+              <Link tabIndex={-1} to="/identities">Identities & groups</Link>
             </span>
           ),
-        },
+        }] : []),
       ],
     },
     {
@@ -203,7 +197,7 @@ export function buildTree({ project, members, instancesByMember, unassigned, onC
           label: (
             <span className="flex items-center gap-2">
               <ListTodo size={14} className="text-text-secondary" />
-              <Link to="/operations">Operations</Link>
+              <Link tabIndex={-1} to="/operations">Operations</Link>
             </span>
           ),
         },
@@ -212,7 +206,7 @@ export function buildTree({ project, members, instancesByMember, unassigned, onC
           label: (
             <span className="flex items-center gap-2">
               <History size={14} className="text-text-secondary" />
-              <Link to="/activity">Activity</Link>
+              <Link tabIndex={-1} to="/activity">Activity</Link>
             </span>
           ),
         },
@@ -221,7 +215,7 @@ export function buildTree({ project, members, instancesByMember, unassigned, onC
           label: (
             <span className="flex items-center gap-2">
               <TriangleAlert size={14} className="text-text-secondary" />
-              <Link to="/warnings">Warnings</Link>
+              <Link tabIndex={-1} to="/warnings">Warnings</Link>
             </span>
           ),
         },
@@ -232,7 +226,7 @@ export function buildTree({ project, members, instancesByMember, unassigned, onC
       label: (
         <span className="flex items-center gap-2">
           <BookOpen size={14} className="text-text-secondary" />
-          <a href="/documentation/" target="_blank" rel="noreferrer">Documentation</a>
+          <a tabIndex={-1} href="/documentation/" target="_blank" rel="noreferrer">Documentation</a>
           <ExternalLink size={12} className="text-text-tertiary" />
         </span>
       ),
@@ -242,7 +236,7 @@ export function buildTree({ project, members, instancesByMember, unassigned, onC
       label: (
         <span className="flex items-center gap-2">
           <Bug size={14} className="text-text-secondary" />
-          <a href="https://github.com/xlmnxp/ixui/issues" target="_blank" rel="noreferrer">Report a bug</a>
+          <a tabIndex={-1} href="https://github.com/xlmnxp/ixui/issues" target="_blank" rel="noreferrer">Report a bug</a>
           <ExternalLink size={12} className="text-text-tertiary" />
         </span>
       ),

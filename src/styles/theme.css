@@ -9,6 +9,9 @@
   --color-accent-500: #e85c26;
   --color-accent-600: #dd4814;
   --color-accent-700: #b03910;
+  /* Fills behind white text: the brand orange itself only reaches 4.2:1. */
+  --color-accent-fill: #cc4010;
+  --color-danger-fill: #cf222e;
 
   /* Warm dark surfaces */
   --color-surface-950: #191817;
@@ -22,7 +25,7 @@
   /* Text + borders */
   --color-text-primary: #edebe8;
   --color-text-secondary: #b5b1ab;
-  --color-text-tertiary: #7e7a74;
+  --color-text-tertiary: #a39e96;
   --color-border: #3a3835;
 
   /* Section header band: raised in dark, recessed in light. */
@@ -39,7 +42,7 @@
 /* Light theme: same tokens, overridden. Accent-300 is used for text, so it darkens. */
 :root[data-theme="light"] {
   --color-accent-300: #b03910;
-  --color-accent-400: #c4410f;
+  --color-accent-400: #b8390c;
 
   --color-surface-950: #f6f5f4;
   --color-surface-900: #ffffff;
@@ -51,7 +54,7 @@
 
   --color-text-primary: #1f1e1d;
   --color-text-secondary: #4a4742;
-  --color-text-tertiary: #6b675f;
+  --color-text-tertiary: #605c55;
   --color-border: #d4d0cb;
 
   /* Darker than the light sidebar, so the band still reads as a header. */

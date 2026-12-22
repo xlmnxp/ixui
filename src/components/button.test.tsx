@@ -24,7 +24,7 @@ describe("Button", () => {
 
   it("applies danger variant class", () => {
     render(<Button variant="danger">Delete</Button>);
-    expect(screen.getByRole("button")).toHaveClass("bg-danger");
+    expect(screen.getByRole("button")).toHaveClass("bg-danger-fill");
   });
 
   it("swaps the leading icon for the spinner while loading", () => {

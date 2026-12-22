@@ -1,8 +1,13 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { InstancesPage } from "./instances";
+import { instancesStore } from "../state/instances";
 import type { Instance } from "../api/types";
+
+function LocationProbe() {
+  return <output data-testid="url">{useLocation().search}</output>;
+}
 
 function instance(name: string, status: string, type = "container"): Instance {
   return {
@@ -17,6 +22,7 @@ vi.mock("../api", () => ({
       instance("web1", "Started"),
       instance("db1", "Stopped"),
     ]),
+    state: vi.fn().mockResolvedValue(null),
     setState: vi.fn().mockResolvedValue(null),
     delete: vi.fn().mockResolvedValue(undefined),
     copy: vi.fn().mockResolvedValue(null),
@@ -68,7 +74,7 @@ describe("InstancesPage", () => {
       </MemoryRouter>
     );
     await screen.findByText("web1");
-    await user.click(screen.getAllByTestId("row-select")[0]!);
+    await user.click(screen.getByRole("checkbox", { name: "Select default/web1" }));
     await user.click(screen.getByTestId("action-start"));
     await waitFor(() => expect(instancesApi.setState).toHaveBeenCalledWith("web1", "start", false, "default"));
   });
@@ -82,8 +88,8 @@ describe("InstancesPage", () => {
       </MemoryRouter>
     );
     await screen.findByText("web1");
-    await user.click(screen.getAllByTestId("row-select")[0]!);
-    await user.click(screen.getAllByTestId("row-select")[1]!);
+    await user.click(screen.getByRole("checkbox", { name: "Select default/web1" }));
+    await user.click(screen.getByRole("checkbox", { name: "Select default/db1" }));
     await user.click(screen.getByTestId("action-start"));
     await waitFor(() => expect(instancesApi.setState).toHaveBeenCalledWith("web1", "start", false, "default"));
     expect(instancesApi.setState).toHaveBeenCalledWith("db1", "start", false, "default");
@@ -98,7 +104,7 @@ describe("InstancesPage", () => {
       </MemoryRouter>
     );
     await screen.findByText("web1");
-    await user.click(screen.getAllByTestId("row-select")[0]!);
+    await user.click(screen.getByRole("checkbox", { name: "Select default/web1" }));
     await user.click(screen.getByTestId("action-stop"));
     await waitFor(() => expect(instancesApi.setState).toHaveBeenCalledWith("web1", "stop", false, "default"));
   });
@@ -112,8 +118,8 @@ describe("InstancesPage", () => {
       </MemoryRouter>
     );
     await screen.findByText("web1");
-    await user.click(screen.getAllByTestId("row-select")[0]!);
-    await user.click(screen.getAllByTestId("row-select")[1]!);
+    await user.click(screen.getByRole("checkbox", { name: "Select default/web1" }));
+    await user.click(screen.getByRole("checkbox", { name: "Select default/db1" }));
     await user.click(screen.getByTestId("action-snapshot"));
     await waitFor(() => expect(instancesApi.createSnapshot).toHaveBeenCalledTimes(2));
     expect(instancesApi.createSnapshot).toHaveBeenCalledWith("web1", expect.stringMatching(/^snap-/), false, "default");
@@ -133,8 +139,8 @@ describe("InstancesPage", () => {
       </MemoryRouter>
     );
     await screen.findByText("web1");
-    await user.click(screen.getAllByTestId("row-select")[0]!);
-    await user.click(screen.getAllByTestId("row-select")[1]!);
+    await user.click(screen.getByRole("checkbox", { name: "Select default/web1" }));
+    await user.click(screen.getByRole("checkbox", { name: "Select default/db1" }));
     await user.click(screen.getByTestId("action-restart"));
     await user.click(screen.getByTestId("confirm-confirm"));
     await waitFor(() => expect(instancesApi.setState).toHaveBeenCalledTimes(2));
@@ -151,7 +157,7 @@ describe("InstancesPage", () => {
       </MemoryRouter>
     );
     await screen.findByText("web1");
-    await user.click(screen.getAllByTestId("row-select")[0]!);
+    await user.click(screen.getByRole("checkbox", { name: "Select default/web1" }));
     await user.click(screen.getByTestId("action-delete"));
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     await user.click(screen.getByTestId("confirm-confirm"));
@@ -206,8 +212,8 @@ describe("InstancesPage", () => {
   async function selectBoth(user: ReturnType<typeof userEvent.setup>) {
     render(<MemoryRouter><InstancesPage /></MemoryRouter>);
     await screen.findByText("web1");
-    await user.click(screen.getAllByTestId("row-select")[0]!);
-    await user.click(screen.getAllByTestId("row-select")[1]!);
+    await user.click(screen.getByRole("checkbox", { name: "Select default/web1" }));
+    await user.click(screen.getByRole("checkbox", { name: "Select default/db1" }));
   }
 
   it("reports only real deletions and keeps the failed instance selected", async () => {
@@ -225,8 +231,8 @@ describe("InstancesPage", () => {
     const messages = toastStore.getState().map((t) => t.message);
     expect(messages).toContain("Deleted 1 instance(s)");
     expect(messages.some((m) => m.includes("1 of 2 — web1: Instance is running"))).toBe(true);
-    expect(screen.getAllByTestId("row-select")[0]).toBeChecked();
-    expect(screen.getAllByTestId("row-select")[1]).not.toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Select default/web1" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Select default/db1" })).not.toBeChecked();
     vi.mocked(instancesApi.delete).mockResolvedValue(null);
   });
 
@@ -251,9 +257,82 @@ describe("InstancesPage", () => {
     const { instancesApi } = await import("../api");
     await selectBoth(user);
     await user.click(screen.getByTestId(`action-${action}`));
-    expect(screen.getByRole("dialog")).toHaveTextContent("web1, db1");
+    expect(screen.getByRole("dialog")).toHaveTextContent("db1, web1");
     expect(instancesApi.setState).not.toHaveBeenCalled();
     await user.click(screen.getByTestId("confirm-confirm"));
     await waitFor(() => expect(instancesApi.setState).toHaveBeenCalledTimes(2));
+  });
+});
+
+describe("InstancesPage filters", () => {
+  const show = async (list: Instance[], url = "/", props: { location?: string } = {}) => {
+    const { instancesApi } = await import("../api");
+    vi.mocked(instancesApi.list).mockResolvedValueOnce(list);
+    render(<MemoryRouter initialEntries={[url]}><InstancesPage {...props} /><LocationProbe /></MemoryRouter>);
+    await screen.findByTestId("instance-count");
+  };
+  const names = () => screen.getAllByTestId("row").map((r) => within(r).getByRole("link").textContent);
+  const at = (name: string, status: string, location: string, type?: string) => ({ ...instance(name, status, type), location });
+  const fleet = [at("web1", "Running", "node-1"), at("db1", "Stopped", "node-2"), at("win1", "Started", "node-2", "virtual-machine"), at("bad1", "Error", "node-1")];
+  beforeEach(() => { vi.clearAllMocks(); window.localStorage.clear(); instancesStore.setState({}); });
+
+  it("puts instances in Error first, then sorts by name", async () => {
+    await show(fleet);
+    expect(names()).toEqual(["bad1", "db1", "web1", "win1"]);
+  });
+
+  it("filters by text and keeps the filter in the URL without dropping the tab", async () => {
+    await show(fleet, "/?tab=instances");
+    await userEvent.type(screen.getByRole("searchbox", { name: "Filter instances" }), "WEB");
+    expect(names()).toEqual(["web1"]);
+    expect(screen.getByTestId("instance-count")).toHaveTextContent("1 of 4");
+    expect(screen.getByTestId("url")).toHaveTextContent("?tab=instances&q=WEB");
+  });
+
+  it("restores filters from the URL and treats Started as Running", async () => {
+    await show(fleet, "/?status=Running&member=node-2");
+    expect(names()).toEqual(["win1"]);
+    expect(screen.getByRole("combobox", { name: "Status" })).toHaveValue("Running");
+  });
+
+  it("filters by type", async () => {
+    await show(fleet);
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Type" }), "virtual-machine");
+    expect(names()).toEqual(["win1"]);
+  });
+
+  it("finds an instance by any of its IP addresses", async () => {
+    const { instancesApi } = await import("../api");
+    const address = (a: string) => ({ family: "inet", address: a, scope: "global" });
+    vi.mocked(instancesApi.state).mockImplementation((name: string) =>
+      Promise.resolve({ network: { eth0: { addresses: name === "web1" ? [address("10.0.0.5"), address("192.0.2.77")] : [] } } } as never));
+    await show(fleet, "/?q=192.0.2.77");
+    await waitFor(() => expect(names()).toEqual(["web1"]));
+  });
+
+  it("never acts on selected instances that the filter hides", async () => {
+    const { instancesApi } = await import("../api");
+    await show(fleet);
+    await userEvent.click(screen.getByTestId("select-all"));
+    await userEvent.type(screen.getByRole("searchbox"), "db1");
+    await userEvent.click(screen.getByTestId("action-start"));
+    await waitFor(() => expect(instancesApi.setState).toHaveBeenCalledTimes(1));
+    expect(instancesApi.setState).toHaveBeenCalledWith("db1", "start", false, "default");
+  });
+
+  it("explains an empty result and clears the filters", async () => {
+    await show(fleet, "/?q=nope&status=Stopped");
+    expect(screen.getByText("No instances match these filters")).toBeInTheDocument();
+    await userEvent.click(screen.getByTestId("filters-clear-empty"));
+    expect(names()).toHaveLength(4);
+    expect(screen.getByTestId("url")).toHaveTextContent(/^$/);
+  });
+
+  it("shows the cluster member, except on that member's own page", async () => {
+    await show(fleet);
+    expect(screen.getByTestId("th-member")).toBeInTheDocument();
+    cleanup();
+    await show(fleet, "/", { location: "node-1" });
+    expect(screen.queryByTestId("th-member")).not.toBeInTheDocument();
   });
 });

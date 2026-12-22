@@ -497,18 +497,29 @@ describe("API endpoints", () => {
       const fetchMock = vi.fn<typeof fetch>(() => Promise.resolve(jsonResponse(200, null)));
       vi.stubGlobal("fetch", fetchMock);
       await volumesApi.update("default", "custom", "vol1", { config: { size: "20GB" } });
-      await volumesApi.resize("default", "custom", "vol1", "30GB");
       await volumesApi.rename("default", "custom", "vol1", "vol2");
       await volumesApi.delete("default", "custom", "vol1");
       expect(fetchMock.mock.calls[0]![0]).toBe("/1.0/storage-pools/default/volumes/custom/vol1?project=default");
       expect(fetchMock.mock.calls[0]![1]!.method).toBe("PUT");
       expect(JSON.parse(fetchMock.mock.calls[0]![1]!.body as string)).toEqual({ config: { size: "20GB" } });
       expect(fetchMock.mock.calls[1]![0]).toBe("/1.0/storage-pools/default/volumes/custom/vol1?project=default");
-      expect(JSON.parse(fetchMock.mock.calls[1]![1]!.body as string)).toEqual({ size: "30GB" });
+      expect(JSON.parse(fetchMock.mock.calls[1]![1]!.body as string)).toEqual({ name: "vol2" });
       expect(fetchMock.mock.calls[2]![0]).toBe("/1.0/storage-pools/default/volumes/custom/vol1?project=default");
-      expect(JSON.parse(fetchMock.mock.calls[2]![1]!.body as string)).toEqual({ name: "vol2" });
-      expect(fetchMock.mock.calls[3]![0]).toBe("/1.0/storage-pools/default/volumes/custom/vol1?project=default");
-      expect(fetchMock.mock.calls[3]![1]!.method).toBe("DELETE");
+      expect(fetchMock.mock.calls[2]![1]!.method).toBe("DELETE");
+    });
+
+    it("volume resize keeps the other settings, because PUT replaces them all", async () => {
+      const current = { name: "vol1", description: "db data", config: { size: "10GB", "snapshots.expiry": "7d" } };
+      const fetchMock = vi.fn<typeof fetch>(() => Promise.resolve(jsonResponse(200, { type: "sync", metadata: current })));
+      vi.stubGlobal("fetch", fetchMock);
+      await volumesApi.resize("default", "custom", "vol1", "30GB");
+      expect(fetchMock.mock.calls[1]![1]!.method).toBe("PUT");
+      expect(JSON.parse(fetchMock.mock.calls[1]![1]!.body as string)).toEqual({ description: "db data", config: { size: "30GB", "snapshots.expiry": "7d" } });
+    });
+
+    it("volume snapshots drop the volume prefix the daemon puts on their name", async () => {
+      vi.stubGlobal("fetch", vi.fn<typeof fetch>(() => Promise.resolve(jsonResponse(200, [{ name: "vol1/snap1" }, { name: "snap2" }]))));
+      expect((await volumesApi.listSnapshots("default", "custom", "vol1")).map((s) => s.name)).toEqual(["snap1", "snap2"]);
     });
 
     it("volume snapshot list URL, create, and delete", async () => {

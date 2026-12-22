@@ -54,7 +54,7 @@ describe("buildTree", () => {
   });
 
   it("groups cluster/project-wide configuration under System and runtime logs under Monitoring", () => {
-    const tree = buildTree({ project: "default", members: [], instancesByMember: {}, unassigned: [] });
+    const tree = buildTree({ project: "default", members: [], instancesByMember: {}, unassigned: [], showIdentities: true });
     const system = tree.find((n) => n.id === "system");
     const monitoring = tree.find((n) => n.id === "administration");
     expect(system?.children?.map((c) => c.id)).toEqual([
@@ -65,5 +65,11 @@ describe("buildTree", () => {
       "admin-identities",
     ]);
     expect(monitoring?.children?.map((c) => c.id)).toEqual(["admin-operations", "admin-activity", "admin-warnings"]);
+  });
+
+  it("leaves out identities when the server has no such API, and the component gallery", () => {
+    const tree = buildTree({ project: "default", members: [], instancesByMember: {}, unassigned: [] });
+    expect(tree.find((n) => n.id === "system")?.children?.some((c) => c.id === "admin-identities")).toBe(false);
+    expect(tree.some((n) => n.id === "gallery")).toBe(false);
   });
 });

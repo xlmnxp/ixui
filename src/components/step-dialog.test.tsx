@@ -128,7 +128,7 @@ describe("StepDialog", () => {
     const back = screen.getByTestId("step-back").className;
     const next = screen.getByTestId("step-next").className;
     expect(new Set([cancel, back, next]).size).toBe(3);
-    expect(next).toContain("bg-accent-600");
+    expect(next).toContain("bg-accent-fill");
     expect(back).toContain("border");
     expect(cancel).not.toContain("border");
     expect(cancel).not.toMatch(/(^|\s)bg-/);

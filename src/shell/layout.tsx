@@ -33,6 +33,14 @@ export function Shell() {
 
   return (
     <div className="relative flex h-screen flex-col overflow-hidden" data-testid="shell">
+      <button
+        type="button"
+        data-testid="skip-to-content"
+        onClick={() => document.getElementById("main-content")?.focus()}
+        className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-[70] focus:rounded focus:border focus:border-border focus:bg-surface-800 focus:px-3 focus:py-1.5 focus:text-sm focus:text-text-primary"
+      >
+        Skip to content
+      </button>
       <ConnectionBanner />
       <PaletteHost />
       {narrow ? (
@@ -49,7 +57,7 @@ export function Shell() {
             </button>
             <span className="truncate text-sm font-semibold text-text-primary">{uiTitle}</span>
           </header>
-          <main className={`min-h-0 flex-1 overflow-auto bg-surface-950 ${bottomPad}`}>
+          <main id="main-content" tabIndex={-1} className={`min-h-0 flex-1 overflow-auto bg-surface-950 outline-none ${bottomPad}`}>
             <Outlet />
           </main>
           {drawerOpen && (
@@ -82,7 +90,7 @@ export function Shell() {
               </div>
             }
             right={
-              <main className={`h-full overflow-auto bg-surface-950 ${bottomPad}`}>
+              <main id="main-content" tabIndex={-1} className={`h-full overflow-auto bg-surface-950 outline-none ${bottomPad}`}>
                 <Outlet />
               </main>
             }

@@ -15,6 +15,7 @@ import { Loading } from "../components/loading";
 import { PageBar } from "../components/page-bar";
 import type { BarState } from "../components/page-bar";
 import { toast } from "../components/toast";
+import { deleteEach } from "../lib/bulk-delete";
 
 interface ProfileFormState {
   name: string;
@@ -150,14 +151,12 @@ export function ProfilesPage({ registerBar }: { registerBar?: (bar: BarState | n
   const removeMany = async () => {
     setDeletingMany(true);
     try {
-      await Promise.all(selectedKeys.map((name) => infraApi.deleteProfile(name)));
-      toast("success", `Deleted ${selectedKeys.length} profile(s)`);
-      setSelectedKeys([]);
-      setDeleteManyOpen(false);
+      const left = await deleteEach("profile", selectedKeys, (key) => infraApi.deleteProfile(key));
+      setSelectedKeys(left);
       refresh();
-    } catch (err) {
-      toast("danger", err instanceof Error ? err.message : "Delete failed");
+    } finally {
       setDeletingMany(false);
+      setDeleteManyOpen(false);
     }
   };
 

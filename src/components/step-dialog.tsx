@@ -128,7 +128,7 @@ export function StepDialog({
               >
                 <span
                   className={`flex h-5 w-5 items-center justify-center rounded-full border text-[10px] ${
-                    current ? "border-accent-500 bg-accent-600 text-white" : done ? "border-success bg-success/20 text-success" : "border-border text-text-tertiary"
+                    current ? "border-accent-500 bg-accent-fill text-white" : done ? "border-success bg-success/20 text-success" : "border-border text-text-tertiary"
                   }`}
                 >
                   {done && !current ? <Check size={11} /> : i + 1}

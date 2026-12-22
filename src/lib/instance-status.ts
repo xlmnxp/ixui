@@ -15,6 +15,11 @@ const STATUS_TONES: Record<string, BadgeTone> = {
   Error: "danger",
 };
 
+/** Incus says "Running" in listings and "Started" in events; show and filter them as one. */
+export function displayStatus(status: string): string {
+  return status === "Started" ? "Running" : status;
+}
+
 export function instanceStatusTone(status: string): BadgeTone {
   return STATUS_TONES[status] ?? "neutral";
 }

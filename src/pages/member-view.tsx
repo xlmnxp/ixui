@@ -21,6 +21,7 @@ import { InstancesPage } from "./instances";
 import { CreateInstanceWizard } from "../components/create-instance-wizard";
 import type { BarState } from "../components/page-bar";
 import { toast } from "../components/toast";
+import { waitForResult } from "../lib/operation-result";
 import { formatBytes } from "../lib/format";
 
 const tabs: VerticalTabItem[] = [
@@ -126,7 +127,7 @@ export function MemberView() {
     if (!confirmAction) return;
     setActionBusy(true);
     try {
-      await clusterApi.setMemberState(name, confirmAction);
+      await waitForResult(await clusterApi.setMemberState(name, confirmAction), "Action failed");
       toast("success", `Member ${name} ${confirmAction === "evacuate" ? "evacuated" : "restored"}`);
       setConfirmAction(null);
       refresh();

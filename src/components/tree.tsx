@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, ReactNode } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 
@@ -24,6 +24,11 @@ function treeRows(tree: HTMLElement): HTMLElement[] {
   return [...tree.querySelectorAll<HTMLElement>("[data-tree-row]")];
 }
 
+/** Make `row` the tree's only Tab stop; arrow keys reach the rest. */
+function setTabStop(tree: HTMLElement, row: HTMLElement | undefined): void {
+  for (const r of treeRows(tree)) r.tabIndex = r === row ? 0 : -1;
+}
+
 function onTreeKeyDown(e: ReactKeyboardEvent<HTMLElement>): void {
   const target = e.target;
   if (!(target instanceof HTMLElement) || !target.hasAttribute("data-tree-row")) return;
@@ -38,8 +43,24 @@ function onTreeKeyDown(e: ReactKeyboardEvent<HTMLElement>): void {
 }
 
 export function Tree({ nodes, selectedId, onSelect, initialExpanded = "roots" }: TreeProps) {
+  const treeRef = useRef<HTMLUListElement>(null);
+
+  // Rows mount with tabIndex -1. After each render, restore the single Tab stop if it is gone.
+  useLayoutEffect(() => {
+    const tree = treeRef.current;
+    if (!tree) return;
+    const rows = treeRows(tree);
+    if (rows.some((r) => r.tabIndex === 0)) return;
+    setTabStop(tree, rows.find((r) => r.dataset.treeRow === selectedId) ?? rows[0]);
+  });
+
+  const followFocus = (target: EventTarget) => {
+    const row = target instanceof Element ? target.closest<HTMLElement>("[data-tree-row]") : null;
+    if (row && treeRef.current) setTabStop(treeRef.current, row);
+  };
+
   return (
-    <ul role="tree" data-testid="tree" className="space-y-0.5" onKeyDown={onTreeKeyDown}>
+    <ul ref={treeRef} role="tree" data-testid="tree" className="space-y-0.5" onKeyDown={onTreeKeyDown} onFocus={(e) => followFocus(e.target)} onClick={(e) => followFocus(e.target)}>
       {nodes.map((node) => (
         <TreeNodeItem key={node.id} node={node} selectedId={selectedId} onSelect={onSelect} depth={0} initialExpanded={initialExpanded} />
       ))}
@@ -63,17 +84,20 @@ function TreeNodeItem({
   const [expanded, setExpanded] = useState(initialExpanded === true || (initialExpanded === "roots" && depth === 0));
   const hasChildren = (node.children?.length ?? 0) > 0;
 
-  // Clicking a row selects it and opens closed subtrees — never collapses.
-  const handleClick = () => {
-    onSelect?.(node.id);
+  // Activating a row opens closed subtrees — never collapses — and follows the
+  // row's own link when it has one, so the link alone decides where it goes.
+  const activate = (row: HTMLElement, target: EventTarget) => {
     if (hasChildren) setExpanded(true);
+    const link = row.querySelector<HTMLAnchorElement>("a[href]");
+    if (!link) onSelect?.(node.id);
+    else if (!link.contains(target as Node)) link.click();
   };
 
   const handleKeyDown = (e: ReactKeyboardEvent<HTMLElement>) => {
     if (e.target !== e.currentTarget) return;
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
-      handleClick();
+      activate(e.currentTarget, e.currentTarget);
     } else if (e.key === "ArrowRight" && hasChildren) {
       e.preventDefault();
       if (!expanded) setExpanded(true);
@@ -88,10 +112,10 @@ function TreeNodeItem({
   return (
     <li role="treeitem" aria-expanded={hasChildren ? expanded : undefined} aria-selected={selectedId === node.id}>
       <div
-        data-tree-row
-        tabIndex={0}
+        data-tree-row={node.id}
+        tabIndex={-1}
         onKeyDown={handleKeyDown}
-        onClick={handleClick}
+        onClick={(e) => activate(e.currentTarget, e.target)}
         onContextMenu={node.onContextMenu}
         className={`group flex cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent-500 items-center gap-1.5 px-2 py-0.5 ${selectedId === node.id ? "bg-accent-600/15 text-accent-300" : "text-text-secondary hover:bg-hover hover:text-text-primary"}`}
         style={{ paddingLeft: `${depth * 14 + 8}px` }}
@@ -99,6 +123,7 @@ function TreeNodeItem({
         {hasChildren ? (
           <button
             type="button"
+            tabIndex={-1}
             data-testid={`tree-toggle-${node.id}`}
             aria-label={expanded ? `Collapse ${node.id}` : `Expand ${node.id}`}
             onClick={(e) => {
