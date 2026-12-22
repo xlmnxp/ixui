@@ -1,5 +1,11 @@
 # Changelog
 
+## 26.12.3-alpha (2026-12-22)
+
+### Features
+
+- add instance filters and attention dashboard, fix volume resize and ISO import (00d9bd3)
+
 ## 26.12.2-alpha (2026-12-22)
 
 ### Bug fixes
