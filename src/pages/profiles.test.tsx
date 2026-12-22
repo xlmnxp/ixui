@@ -53,7 +53,7 @@ describe("ProfilesPage", () => {
     expect(await screen.findByTestId("kv-key-limits.cpu")).toHaveTextContent("limits.cpu");
     await user.click(screen.getByTestId("step-tab-review"));
     await user.click(screen.getByTestId("step-submit"));
-    await waitFor(() => expect(infraApi.updateProfile).toHaveBeenCalledWith("default", expect.objectContaining({ config: { "limits.cpu": "2" } })));
+    await waitFor(() => expect(infraApi.updateProfile).toHaveBeenCalledWith("default", expect.objectContaining({ config: { "limits.cpu": "2" }, devices: profile("default").devices })));
   });
 
   it("bulk deletes selected profiles", async () => {

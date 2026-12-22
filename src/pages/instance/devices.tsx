@@ -11,6 +11,7 @@ import { Input } from "../../components/input";
 import { Select } from "../../components/select";
 import { EmptyState } from "../../components/empty-state";
 import { toast } from "../../components/toast";
+import { waitForResult } from "../../lib/operation-result";
 
 const DEVICE_TYPES = ["disk", "nic", "proxy", "gpu", "usb", "pci", "tpm", "none"];
 
@@ -21,8 +22,8 @@ export interface DevicesTabProps {
 }
 
 function validateDevice(type: string, props: Record<string, string>): string | null {
-  if (type === "nic" && !props.nictype) return "NIC devices require a nictype property";
-  if (type === "disk" && (!props.pool || !props.path)) return "Disk devices require pool and path properties";
+  if (type === "nic" && !props.network && !props.nictype) return "NIC devices require a network or nictype property";
+  if (type === "disk" && !props.source && (!props.pool || !props.path)) return "Disk devices require a source, or both pool and path";
   if (type === "proxy" && !props.connect) return "Proxy devices require a connect property";
   return null;
 }
@@ -113,6 +114,10 @@ export function DevicesTab({ instanceName, project, registerActions }: DevicesTa
       setError("Device name is required");
       return;
     }
+    if (name !== editingName && instance.devices[name]) {
+      setError(`A device named ${name} already exists`);
+      return;
+    }
     const cleanProps = Object.fromEntries(
       Object.entries(draftProps).filter(([key, value]) => key.trim() !== "" && value.trim() !== "")
     );
@@ -126,7 +131,7 @@ export function DevicesTab({ instanceName, project, registerActions }: DevicesTa
     next[name] = { type: draftType, ...cleanProps };
     setBusy(true);
     try {
-      await instancesApi.mergeUpdate(instanceName, { devices: next }, project);
+      await waitForResult(await instancesApi.mergeUpdate(instanceName, { devices: next }, project), "Save failed");
       toast("success", editingName ? `Device ${name} updated` : `Device ${name} added`);
       setDialogOpen(false);
       refresh();
@@ -143,7 +148,7 @@ export function DevicesTab({ instanceName, project, registerActions }: DevicesTa
     const next = { ...instance.devices, [name]: { ...instance.devices[name], ...clean } };
     setInstance({ ...instance, devices: next });
     try {
-      await instancesApi.mergeUpdate(instanceName, { devices: next }, project);
+      await waitForResult(await instancesApi.mergeUpdate(instanceName, { devices: next }, project), "Save failed");
       toast("success", `Device ${name} updated`);
     } catch (err) {
       toast("danger", err instanceof Error ? err.message : "Save failed");
@@ -159,7 +164,7 @@ export function DevicesTab({ instanceName, project, registerActions }: DevicesTa
     delete next[name];
     setInstance({ ...instance, devices: next });
     try {
-      await instancesApi.mergeUpdate(instanceName, { devices: next }, project);
+      await waitForResult(await instancesApi.mergeUpdate(instanceName, { devices: next }, project), "Save failed");
       toast("success", `Device ${name} removed`);
     } catch (err) {
       toast("danger", err instanceof Error ? err.message : "Remove failed");

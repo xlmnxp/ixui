@@ -220,7 +220,7 @@ export class ApiClient {
     return this.request<T>("PATCH", path, body);
   }
 
-  delete(path: string): Promise<void> {
-    return this.request<void>("DELETE", path);
+  delete<T = void>(path: string): Promise<T> {
+    return this.request<T>("DELETE", path);
   }
 }

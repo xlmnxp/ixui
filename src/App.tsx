@@ -1,6 +1,7 @@
 import { useEffect, lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useParams } from "react-router-dom";
 import { Shell } from "./shell/layout";
+import { NavigationGuard } from "./shell/navigation-guard";
 import { ErrorBoundary } from "./components/error-boundary";
 import { AuthScreen } from "./auth/auth-screen";
 import { Loading } from "./components/loading";
@@ -68,34 +69,36 @@ export function App() {
   return (
     <ErrorBoundary>
       <BrowserRouter basename="/ui/">
-        <Suspense fallback={<Loading fullScreen dataTestId="page-loading" label="Loading page…" />}>
-          <Routes>
-            <Route path="terminal/:name" element={<Terminal />} />
-            <Route element={<Shell />}>
-              <Route index element={<ProjectOverview />} />
-              <Route path="dashboard" element={<DashboardPage />} />
-              <Route path="members/:name" element={<MemberView />} />
-              <Route path="instances" element={<Navigate to="/?tab=instances" replace />} />
-              <Route path="images" element={<Navigate to="/?tab=images" replace />} />
-              <Route path="profiles" element={<Navigate to="/?tab=profiles" replace />} />
-              <Route path="networks" element={<Navigate to="/?tab=networks" replace />} />
-              <Route path="storage" element={<Navigate to="/?tab=storage" replace />} />
-              <Route path="projects" element={<ProjectsPage />} />
-              <Route path="instances/:name/:tab?" element={<InstanceDetailPage />} />
-              <Route path="gallery" element={<Gallery />} />
-              <Route path="operations" element={<OperationsPage />} />
-              <Route path="activity" element={<ActivityPage />} />
-              <Route path="warnings" element={<WarningsPage />} />
-              <Route path="settings" element={<SettingsPage />} />
-              <Route path="cluster-groups" element={<ClusterGroupsPage />} />
-              <Route path="network-acls" element={<AclsPage />} />
-              <Route path="network-zones" element={<Navigate to="/?tab=zones" replace />} />
-              <Route path="identities" element={<IdentitiesPage />} />
-              <Route path="certificates" element={<CertificatesPage />} />
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Route>
-          </Routes>
-        </Suspense>
+        <NavigationGuard>
+          <Suspense fallback={<Loading fullScreen dataTestId="page-loading" label="Loading page…" />}>
+            <Routes>
+              <Route path="terminal/:name" element={<Terminal />} />
+              <Route element={<Shell />}>
+                <Route index element={<ProjectOverview />} />
+                <Route path="dashboard" element={<DashboardPage />} />
+                <Route path="members/:name" element={<MemberView />} />
+                <Route path="instances" element={<Navigate to="/?tab=instances" replace />} />
+                <Route path="images" element={<Navigate to="/?tab=images" replace />} />
+                <Route path="profiles" element={<Navigate to="/?tab=profiles" replace />} />
+                <Route path="networks" element={<Navigate to="/?tab=networks" replace />} />
+                <Route path="storage" element={<Navigate to="/?tab=storage" replace />} />
+                <Route path="projects" element={<ProjectsPage />} />
+                <Route path="instances/:name/:tab?" element={<InstanceDetailPage />} />
+                <Route path="gallery" element={<Gallery />} />
+                <Route path="operations" element={<OperationsPage />} />
+                <Route path="activity" element={<ActivityPage />} />
+                <Route path="warnings" element={<WarningsPage />} />
+                <Route path="settings" element={<SettingsPage />} />
+                <Route path="cluster-groups" element={<ClusterGroupsPage />} />
+                <Route path="network-acls" element={<AclsPage />} />
+                <Route path="network-zones" element={<Navigate to="/?tab=zones" replace />} />
+                <Route path="identities" element={<IdentitiesPage />} />
+                <Route path="certificates" element={<CertificatesPage />} />
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Route>
+            </Routes>
+          </Suspense>
+        </NavigationGuard>
         <Toaster />
       </BrowserRouter>
     </ErrorBoundary>

@@ -37,6 +37,7 @@ vi.mock("../../api", () => {
       update,
       mergeUpdate,
     },
+    operationsApi: { wait: vi.fn() },
     serverApi: { metadata: vi.fn().mockResolvedValue({ configs: {} }) },
   };
 });
@@ -125,5 +126,33 @@ describe("SnapshotsTab", () => {
     await user.click(screen.getByTestId(`snap-restore-snap1`));
     await user.click(screen.getByTestId("confirm-confirm"));
     await waitFor(() => expect(instancesApi.restoreSnapshot).toHaveBeenCalledWith("web1", "snap1", undefined));
+  });
+
+  it("asks before deleting a snapshot", async () => {
+    const user = userEvent.setup();
+    const { instancesApi } = await import("../../api");
+    render(<SnapshotsTab instanceName="web1" />);
+    await screen.findByText("snap1");
+    await user.click(screen.getByTestId("snap-delete-snap1"));
+    expect(instancesApi.deleteSnapshot).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog")).toHaveTextContent("snap1");
+    await user.click(screen.getByTestId("confirm-confirm"));
+    await waitFor(() => expect(instancesApi.deleteSnapshot).toHaveBeenCalledWith("web1", "snap1", undefined));
+  });
+
+  it("shows the real error when a restore fails in the background", async () => {
+    const user = userEvent.setup();
+    const { instancesApi, operationsApi } = await import("../../api");
+    const { toastStore } = await import("../../components/toast");
+    toastStore.setState([]);
+    vi.mocked(instancesApi.restoreSnapshot).mockResolvedValueOnce({ type: "async", status: "", status_code: 100, operation: "op1", metadata: null });
+    vi.mocked(operationsApi.wait).mockResolvedValueOnce({ status: "Failure", status_code: 400, err: "newer snapshots exist" } as never);
+    render(<SnapshotsTab instanceName="web1" />);
+    await screen.findByText("snap1");
+    await user.click(screen.getByTestId("snap-restore-snap1"));
+    expect(screen.getByRole("dialog")).toHaveTextContent(/will be lost/);
+    await user.click(screen.getByTestId("confirm-confirm"));
+    await waitFor(() => expect(toastStore.getState()[0]?.message).toBe("newer snapshots exist"));
+    expect(toastStore.getState().some((t) => t.tone === "success")).toBe(false);
   });
 });

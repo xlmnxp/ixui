@@ -27,6 +27,7 @@ vi.mock("../../api", () => {
   });
   return {
     instancesApi: { get, update, mergeUpdate },
+    operationsApi: { wait: vi.fn() },
     serverApi: {
       metadata: vi.fn().mockResolvedValue({ configs: { instance: { instance: { keys: [{ "limits.memory": { shortdesc: "Memory limit" } }] } } } }),
     },
@@ -105,5 +106,24 @@ describe("ConfigTab", () => {
     expect(getActions()?.selectedCount).toBe(1);
     act(() => { getActions()?.removeSelected(); });
     expect(screen.queryByTestId("kv-row-limits.memory")).not.toBeInTheDocument();
+  });
+
+  it("stays dirty and shows the error when the save fails in the background", async () => {
+    const user = userEvent.setup();
+    const { instancesApi, operationsApi } = await import("../../api");
+    const { toastStore } = await import("../../components/toast");
+    const { unsavedStore } = await import("../../state/unsaved");
+    toastStore.setState([]);
+    const { getActions } = renderTab();
+    await user.dblClick(await screen.findByTestId("kv-value-limits.memory"));
+    await user.clear(screen.getByTestId("kv-value-edit-limits.memory"));
+    await user.type(screen.getByTestId("kv-value-edit-limits.memory"), "lots");
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(unsavedStore.getState()).toBe(true));
+    vi.mocked(instancesApi.mergeUpdate).mockResolvedValueOnce({ type: "async", status: "", status_code: 100, operation: "op1", metadata: null });
+    vi.mocked(operationsApi.wait).mockResolvedValueOnce({ status: "Failure", status_code: 400, err: "invalid memory" } as never);
+    await act(async () => { await getActions()?.save(); });
+    expect(toastStore.getState().map((t) => t.message)).toEqual(["invalid memory"]);
+    expect(getActions()?.dirty).toBe(true);
   });
 });

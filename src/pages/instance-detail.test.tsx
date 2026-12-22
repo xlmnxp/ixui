@@ -328,4 +328,28 @@ describe("InstanceDetailPage", () => {
     expect(revokeObjectUrl).toHaveBeenCalledWith("blob:mock");
     restore();
   });
+
+  it("acts on the instance from the project in the URL when names repeat", async () => {
+    const user = userEvent.setup();
+    const { instancesApi } = await import("../api");
+    const { instancesStore } = await import("../state/instances");
+    const { currentProjectStore } = await import("../state/projects");
+    const previous = currentProjectStore.getState();
+    currentProjectStore.setState("all");
+    const dev = { ...instance(), project: "dev", description: "dev copy" };
+    const prod = { ...instance(), project: "prod", description: "prod copy" };
+    instancesStore.setState({ "dev/web1": dev, "prod/web1": prod });
+    vi.mocked(instancesApi.get).mockResolvedValueOnce(prod);
+    renderPage("/instances/web1?project=prod");
+    expect(await screen.findByText("prod copy")).toBeInTheDocument();
+    expect(screen.queryByText("dev copy")).not.toBeInTheDocument();
+    await user.click(screen.getByTestId("vtab-config"));
+    await user.click(screen.getByTestId("vtab-overview"));
+    expect(await screen.findByText("prod copy")).toBeInTheDocument();
+    await user.click(screen.getByTestId("detail-action-delete"));
+    await user.click(screen.getByTestId("confirm-confirm"));
+    await waitFor(() => expect(instancesApi.delete).toHaveBeenLastCalledWith("web1", "prod"));
+    instancesStore.setState({});
+    currentProjectStore.setState(previous);
+  });
 });
