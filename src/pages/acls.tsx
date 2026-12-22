@@ -46,7 +46,7 @@ export interface AclRule {
 
 type Direction = "ingress" | "egress";
 
-const selectClass = "h-7 w-full rounded border border-border bg-surface-500 px-1 text-xs text-text-primary focus:border-accent-500 focus:outline-none";
+const selectClass = "select-arrow h-7 w-full rounded border border-border bg-surface-500 px-1 text-xs text-text-primary focus:border-accent-500 focus:outline-none";
 const inputClass = "h-7 w-full min-w-0 rounded border border-border bg-surface-500 px-1.5 text-xs text-text-primary placeholder:text-text-tertiary focus:border-accent-500 focus:outline-none";
 
 interface CellSelectProps {

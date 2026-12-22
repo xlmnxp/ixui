@@ -16,7 +16,7 @@ export function Select({ label, error, className = "", id, name, children, ...re
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${selectId}-error` : undefined}
           className={[
-            "h-8 rounded border bg-surface-500 px-2.5 text-sm text-text-primary transition-colors duration-150 focus:outline-none",
+            "select-arrow h-8 rounded border bg-surface-500 px-2.5 text-sm text-text-primary transition-colors duration-150 focus:outline-none",
             error ? "border-danger focus:border-danger" : "border-border focus:border-accent-500",
             className,
           ].join(" ")}
