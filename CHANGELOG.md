@@ -1,5 +1,12 @@
 # Changelog
 
+## 26.12.4-alpha (2026-12-22)
+
+### Bug fixes
+
+- use a consistent arrow in dropdowns (1794dee)
+- apply actions to the project each resource belongs to (e05fb06)
+
 ## 26.12.3-alpha (2026-12-22)
 
 ### Features
