@@ -16,6 +16,10 @@ import { EmptyState } from "../components/empty-state";
 import { Loading } from "../components/loading";
 import { PageBar } from "../components/page-bar";
 import { toast } from "../components/toast";
+import { useTargetProject } from "../components/use-target-project";
+import { projectColumns, scopedKey, useProjectScope } from "../lib/project-scope";
+import { currentProjectStore } from "../state/projects";
+import { useStore } from "../state/store";
 
 const PROTOCOLS = [
   { value: "", label: "All protocols" },
@@ -88,7 +92,14 @@ function CellInput({ value, onChange, placeholder, dataTestId, className = "" }:
   );
 }
 
+/** Remounts on a project switch, so nothing from the previous project stays open. */
 export function AclsPage() {
+  return <AclsContent key={useStore(currentProjectStore)} />;
+}
+
+function AclsContent() {
+  const scope = useProjectScope();
+  const target = useTargetProject();
   const [acls, setAcls] = useState<Acl[]>([]);
   const [loading, setLoading] = useState(true);
   const [denied, setDenied] = useState(false);
@@ -119,7 +130,7 @@ export function AclsPage() {
   const create = async () => {
     setBusy(true);
     try {
-      await networkExtrasApi.createAcl({ name: name.trim(), description: description.trim() });
+      await networkExtrasApi.createAcl({ name: name.trim(), description: description.trim() }, target.project);
       toast("success", `ACL ${name.trim()} created`);
       setCreateOpen(false);
       setName("");
@@ -135,7 +146,7 @@ export function AclsPage() {
   const remove = async () => {
     if (!deleteTarget) return;
     try {
-      await networkExtrasApi.deleteAcl(deleteTarget.name);
+      await networkExtrasApi.deleteAcl(deleteTarget.name, deleteTarget.project);
       toast("success", `ACL ${deleteTarget.name} deleted`);
       setDeleteTarget(null);
       refresh();
@@ -176,7 +187,7 @@ export function AclsPage() {
     if (!editing) return;
     setRulesBusy(true);
     try {
-      await networkExtrasApi.updateAcl(editing.name, { ingress: cleanRules(draftIngress), egress: cleanRules(draftEgress) });
+      await networkExtrasApi.updateAcl(editing.name, { ingress: cleanRules(draftIngress), egress: cleanRules(draftEgress) }, editing.project);
       toast("success", `Rules for ${editing.name} saved`);
       setEditing(null);
       refresh();
@@ -199,6 +210,7 @@ export function AclsPage() {
   };
 
   const columns: Column<Acl>[] = [
+    ...projectColumns<Acl>(scope),
     { key: "name", header: "Name", sortValue: (a) => a.name, render: (a) => <span className="font-medium">{a.name}</span> },
     { key: "description", header: "Description", render: (a) => a.description || "—" },
     { key: "ingress", header: "Ingress", render: (a) => String(a.ingress.length) },
@@ -414,7 +426,7 @@ export function AclsPage() {
       ) : acls.length === 0 ? (
         <EmptyState title="No network ACLs" description="ACLs define allow/deny rules applied to NIC devices." />
       ) : (
-        <Table columns={columns} rows={acls} rowKey={(a) => a.name} dataTestId="acls-table" stickyHeaderOffset={40} />
+        <Table columns={columns} rows={acls} rowKey={scopedKey} dataTestId="acls-table" stickyHeaderOffset={40} />
       )}
 
       <Dialog open={createOpen} onClose={() => setCreateOpen(false)} title="Create ACL" footer={
@@ -424,6 +436,7 @@ export function AclsPage() {
         </>
       }>
         <div className="space-y-3">
+          {target.field}
           <Input label="Name" name="acl-name" placeholder="web" data-testid="acl-name" value={name} onChange={(e) => setName(e.target.value)} />
           <Input label="Description" name="acl-desc" placeholder="Allow HTTP(S) traffic" data-testid="acl-desc" value={description} onChange={(e) => setDescription(e.target.value)} />
         </div>
@@ -442,7 +455,7 @@ export function AclsPage() {
       <ConfirmDialog
         open={deleteTarget !== null}
         title={`Delete ACL ${deleteTarget?.name ?? ""}`}
-        body={`Delete the ${deleteTarget?.name ?? ""} network ACL? Networks using it will lose their rules.`}
+        body={`Delete the ${deleteTarget?.name ?? ""} network ACL${scope.inProject(deleteTarget?.project)}? Networks using it will lose their rules.`}
         confirmLabel="Delete"
         tone="danger"
         onConfirm={() => void remove()}
@@ -452,7 +465,7 @@ export function AclsPage() {
       <Window
         open={editing !== null}
         onClose={() => setEditing(null)}
-        title={`ACL ${editing?.name ?? ""}`}
+        title={`ACL ${editing?.name ?? ""}${scope.inProject(editing?.project)}`}
         subtitle={`${draftIngress.length} ingress rules · ${draftEgress.length} egress rules`}
         icon={<ShieldAlert size={15} />}
         width={1100}

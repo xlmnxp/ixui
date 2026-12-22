@@ -39,7 +39,7 @@ describe("ProfilesPage", () => {
     await user.click(screen.getByTestId("step-next"));
     expect(screen.getByTestId("review-list")).toHaveTextContent("web servers");
     await user.click(screen.getByTestId("step-submit"));
-    await waitFor(() => expect(infraApi.createProfile).toHaveBeenCalledWith({ name: "web", description: "web servers", config: {} }));
+    await waitFor(() => expect(infraApi.createProfile).toHaveBeenCalledWith({ name: "web", description: "web servers", config: {} }, "default"));
   });
 
   it("edits config", async () => {
@@ -53,7 +53,7 @@ describe("ProfilesPage", () => {
     expect(await screen.findByTestId("kv-key-limits.cpu")).toHaveTextContent("limits.cpu");
     await user.click(screen.getByTestId("step-tab-review"));
     await user.click(screen.getByTestId("step-submit"));
-    await waitFor(() => expect(infraApi.updateProfile).toHaveBeenCalledWith("default", expect.objectContaining({ config: { "limits.cpu": "2" }, devices: profile("default").devices })));
+    await waitFor(() => expect(infraApi.updateProfile).toHaveBeenCalledWith("default", expect.objectContaining({ config: { "limits.cpu": "2" }, devices: profile("default").devices }), undefined));
   });
 
   it("bulk deletes selected profiles", async () => {
@@ -66,7 +66,7 @@ describe("ProfilesPage", () => {
     await user.click(checkboxes[1]!);
     await user.click(screen.getByTestId("action-delete"));
     await user.click(screen.getByTestId("confirm-confirm"));
-    await waitFor(() => expect(infraApi.deleteProfile).toHaveBeenCalledWith("default"));
-    await waitFor(() => expect(infraApi.deleteProfile).toHaveBeenCalledWith("web"));
+    await waitFor(() => expect(infraApi.deleteProfile).toHaveBeenCalledWith("default", undefined));
+    await waitFor(() => expect(infraApi.deleteProfile).toHaveBeenCalledWith("web", undefined));
   });
 });

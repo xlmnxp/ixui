@@ -55,7 +55,7 @@ describe("ImagesPage", () => {
     await user.type(screen.getByTestId("pull-server"), "https://images.linuxcontainers.org");
     await user.click(screen.getByTestId("step-next"));
     await user.click(screen.getByTestId("step-submit"));
-    await waitFor(() => expect(infraApi.pullImage).toHaveBeenCalledWith(expect.objectContaining({ alias: "ubuntu/24.04", server: "https://images.linuxcontainers.org" })));
+    await waitFor(() => expect(infraApi.pullImage).toHaveBeenCalledWith(expect.objectContaining({ alias: "ubuntu/24.04", server: "https://images.linuxcontainers.org" }), "default"));
   });
 
   it("deletes with confirmation", async () => {
@@ -65,7 +65,7 @@ describe("ImagesPage", () => {
     await screen.findByText("Ubuntu 24.04");
     await user.click(screen.getByTestId("image-delete-abcdef1234567890"));
     await user.click(screen.getByTestId("confirm-confirm"));
-    await waitFor(() => expect(infraApi.deleteImage).toHaveBeenCalledWith("abcdef1234567890"));
+    await waitFor(() => expect(infraApi.deleteImage).toHaveBeenCalledWith("abcdef1234567890", undefined));
   });
 
   it("bulk deletes selected images", async () => {
@@ -78,8 +78,8 @@ describe("ImagesPage", () => {
     await user.click(checkboxes[1]!);
     await user.click(screen.getByTestId("action-delete"));
     await user.click(screen.getByTestId("confirm-confirm"));
-    await waitFor(() => expect(infraApi.deleteImage).toHaveBeenCalledWith("abcdef1234567890"));
-    await waitFor(() => expect(infraApi.deleteImage).toHaveBeenCalledWith("1234567890abcdef"));
+    await waitFor(() => expect(infraApi.deleteImage).toHaveBeenCalledWith("abcdef1234567890", undefined));
+    await waitFor(() => expect(infraApi.deleteImage).toHaveBeenCalledWith("1234567890abcdef", undefined));
   });
 
   it("lists aliases when the section is opened", async () => {
@@ -107,7 +107,7 @@ describe("ImagesPage", () => {
     await user.type(screen.getByTestId("alias-name"), "ubuntu/22.04");
     await user.type(screen.getByTestId("alias-target"), "ubuntu-22.04-default-amd64");
     await user.click(screen.getByTestId("alias-create-submit"));
-    await waitFor(() => expect(infraApi.createAlias).toHaveBeenCalledWith({ name: "ubuntu/22.04", target: "ubuntu-22.04-default-amd64" }));
+    await waitFor(() => expect(infraApi.createAlias).toHaveBeenCalledWith({ name: "ubuntu/22.04", target: "ubuntu-22.04-default-amd64" }, "default"));
     await waitFor(() => expect(screen.queryByTestId("dialog")).not.toBeInTheDocument());
   });
 
@@ -119,6 +119,6 @@ describe("ImagesPage", () => {
     await user.click(screen.getByTestId("aliases-open"));
     await user.click(await screen.findByTestId("alias-delete-ubuntu/24.04"));
     await user.click(screen.getByTestId("confirm-confirm"));
-    await waitFor(() => expect(infraApi.deleteAlias).toHaveBeenCalledWith("ubuntu/24.04"));
+    await waitFor(() => expect(infraApi.deleteAlias).toHaveBeenCalledWith("ubuntu/24.04", "default"));
   });
 });

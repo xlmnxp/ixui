@@ -65,7 +65,7 @@ describe("NetworksPage", () => {
     expect(screen.getByTestId("review-list")).toHaveTextContent("lan9");
     await user.click(screen.getByTestId("step-submit"));
     await waitFor(() =>
-      expect(infraApi.createNetwork).toHaveBeenCalledWith({ name: "lan9", type: "bridge", description: "", config: {} })
+      expect(infraApi.createNetwork).toHaveBeenCalledWith({ name: "lan9", type: "bridge", description: "", config: {} }, "default")
     );
   });
 
@@ -79,8 +79,8 @@ describe("NetworksPage", () => {
     await user.click(checkboxes[1]!);
     await user.click(screen.getByTestId("action-delete"));
     await user.click(screen.getByTestId("confirm-confirm"));
-    await waitFor(() => expect(infraApi.deleteNetwork).toHaveBeenCalledWith("br0"));
-    await waitFor(() => expect(infraApi.deleteNetwork).toHaveBeenCalledWith("lan0"));
+    await waitFor(() => expect(infraApi.deleteNetwork).toHaveBeenCalledWith("br0", undefined));
+    await waitFor(() => expect(infraApi.deleteNetwork).toHaveBeenCalledWith("lan0", undefined));
   });
 
   it("shows the settings, prefixes and config editor in the manage window", async () => {
@@ -102,7 +102,7 @@ describe("NetworksPage", () => {
       expect(infraApi.updateNetworkConfig).toHaveBeenCalledWith("br0", {
         description: "bridge",
         config: { "bridge.mode": "standard", "ipv4.address": "10.0.0.2/24", "ipv6.address": "none" },
-      })
+      }, undefined)
     );
   });
 
@@ -116,7 +116,7 @@ describe("NetworksPage", () => {
     expect(await screen.findByTestId("network-leases")).toBeInTheDocument();
     expect(screen.getByText("10.0.0.5")).toBeInTheDocument();
     expect(screen.getByText("web1")).toBeInTheDocument();
-    expect(networkExtrasApi.listLeases).toHaveBeenCalledWith("br0");
+    expect(networkExtrasApi.listLeases).toHaveBeenCalledWith("br0", undefined);
   });
 
   it("opens load balancers and peers as their own window tabs", async () => {
@@ -128,13 +128,13 @@ describe("NetworksPage", () => {
 
     await user.click(await screen.findByTestId("tab-lbs"));
     expect(await screen.findByTestId("network-links")).toBeInTheDocument();
-    expect(networkExtrasApi.listLoadBalancers).toHaveBeenCalledWith("lan0");
+    expect(networkExtrasApi.listLoadBalancers).toHaveBeenCalledWith("lan0", undefined);
     // The panel does not draw a second tab bar inside the window.
     expect(screen.queryByTestId("network-links-panel")?.querySelectorAll('[role="tab"]').length ?? 0).toBe(0);
 
     // OVN networks get a dedicated Peers tab from the window itself.
     await user.click(screen.getByTestId("tab-peers"));
-    expect(networkExtrasApi.listPeers).toHaveBeenCalledWith("lan0");
+    expect(networkExtrasApi.listPeers).toHaveBeenCalledWith("lan0", undefined);
   });
 
   it("creates and deletes a forward from the Forwards tab", async () => {
@@ -153,11 +153,11 @@ describe("NetworksPage", () => {
       expect(networkExtrasApi.createForward).toHaveBeenCalledWith("br0", {
         listen_address: "10.0.0.2",
         description: "",
-      })
+      }, undefined)
     );
 
     await user.click(screen.getByTestId("network-forward-delete-10.0.0.1"));
     await user.click(screen.getByTestId("confirm-confirm"));
-    await waitFor(() => expect(networkExtrasApi.deleteForward).toHaveBeenCalledWith("br0", "10.0.0.1"));
+    await waitFor(() => expect(networkExtrasApi.deleteForward).toHaveBeenCalledWith("br0", "10.0.0.1", undefined));
   });
 });

@@ -106,7 +106,7 @@ describe("StoragePage", () => {
         type: "custom",
         content_type: "block",
         config: { size: "10GB" },
-      })
+      }, "default")
     );
   });
 
@@ -120,7 +120,7 @@ describe("StoragePage", () => {
     await user.clear(input);
     await user.type(input, "db2");
     await user.click(screen.getByTestId("volume-rename-submit"));
-    await waitFor(() => expect(volumesApi.rename).toHaveBeenCalledWith("data", "custom", "db1", "db2"));
+    await waitFor(() => expect(volumesApi.rename).toHaveBeenCalledWith("data", "custom", "db1", "db2", undefined));
   });
 
   it("resizes a volume", async () => {
@@ -131,7 +131,7 @@ describe("StoragePage", () => {
     await user.click(screen.getByTestId("volume-resize-db1"));
     await user.type(await screen.findByTestId("volume-resize-size"), "20GB");
     await user.click(screen.getByTestId("volume-resize-submit"));
-    await waitFor(() => expect(volumesApi.resize).toHaveBeenCalledWith("data", "custom", "db1", "20GB"));
+    await waitFor(() => expect(volumesApi.resize).toHaveBeenCalledWith("data", "custom", "db1", "20GB", undefined));
   });
 
   it("rejects a resize below the current size", async () => {
@@ -153,7 +153,7 @@ describe("StoragePage", () => {
     await openVolumes(user);
     await user.click(screen.getByTestId("volume-delete-db1"));
     await user.click(screen.getByTestId("confirm-confirm"));
-    await waitFor(() => expect(volumesApi.delete).toHaveBeenCalledWith("data", "custom", "db1"));
+    await waitFor(() => expect(volumesApi.delete).toHaveBeenCalledWith("data", "custom", "db1", undefined));
   });
 
   it("creates a snapshot", async () => {
@@ -165,7 +165,7 @@ describe("StoragePage", () => {
     await user.click(await screen.findByTestId("snapshot-create-db1"));
     await user.type(screen.getByTestId("snapshot-name"), "snap2");
     await user.click(screen.getByTestId("snapshot-create-submit"));
-    await waitFor(() => expect(volumesApi.createSnapshot).toHaveBeenCalledWith("data", "custom", "db1", "snap2"));
+    await waitFor(() => expect(volumesApi.createSnapshot).toHaveBeenCalledWith("data", "custom", "db1", "snap2", undefined));
   });
 
   it("restores a snapshot", async () => {
@@ -176,7 +176,7 @@ describe("StoragePage", () => {
     await user.click(screen.getByTestId("volume-snapshots-db1"));
     await user.click(await screen.findByTestId("snapshot-restore-db1-snap1"));
     await user.click(screen.getByTestId("confirm-confirm"));
-    await waitFor(() => expect(volumesApi.restoreSnapshot).toHaveBeenCalledWith("data", "custom", "db1", "snap1"));
+    await waitFor(() => expect(volumesApi.restoreSnapshot).toHaveBeenCalledWith("data", "custom", "db1", "snap1", undefined));
   });
 
   it("deletes a snapshot", async () => {
@@ -187,7 +187,7 @@ describe("StoragePage", () => {
     await user.click(screen.getByTestId("volume-snapshots-db1"));
     await user.click(await screen.findByTestId("snapshot-delete-db1-snap1"));
     await user.click(screen.getByTestId("confirm-confirm"));
-    await waitFor(() => expect(volumesApi.deleteSnapshot).toHaveBeenCalledWith("data", "custom", "db1", "snap1"));
+    await waitFor(() => expect(volumesApi.deleteSnapshot).toHaveBeenCalledWith("data", "custom", "db1", "snap1", undefined));
   });
 
   it("attaches a volume to an instance", async () => {
@@ -197,14 +197,14 @@ describe("StoragePage", () => {
     await openVolumes(user);
     await user.click(screen.getByTestId("volume-attach-db1"));
     const select = await screen.findByTestId("attach-instance");
-    await user.selectOptions(select, "vm1");
+    await user.selectOptions(select, "default/vm1");
     await user.click(screen.getByTestId("volume-attach-submit"));
     await waitFor(() =>
       expect(instancesApi.update).toHaveBeenCalledWith("vm1", expect.objectContaining({
         devices: expect.objectContaining({
           disk0: { type: "disk", pool: "data", source: "db1", path: "/mnt/db1" },
         }),
-      }), undefined)
+      }), "default")
     );
   });
 
@@ -218,7 +218,7 @@ describe("StoragePage", () => {
     const file = new File(["iso-bytes"], "ubuntu.iso", { type: "application/octet-stream" });
     await user.upload(screen.getByTestId("iso-file"), file);
     await user.click(screen.getByTestId("iso-import-submit"));
-    await waitFor(() => expect(volumesApi.uploadIso).toHaveBeenCalledWith("fast", "ubuntu", file));
+    await waitFor(() => expect(volumesApi.uploadIso).toHaveBeenCalledWith("fast", "ubuntu", file, "default"));
     // The upload creates the volume; incusd rejects creating one of type "iso" first.
     expect(volumesApi.create).not.toHaveBeenCalled();
   });
@@ -246,6 +246,6 @@ describe("StoragePage", () => {
     await openVolumes(user);
     await user.click(screen.getByTestId("volume-edit-db1"));
     await user.click(await screen.findByTestId("volume-edit-save"));
-    await waitFor(() => expect(volumesApi.update).toHaveBeenCalledWith("data", "custom", "db1", { description: "db data", config: { size: "10GB" } }));
+    await waitFor(() => expect(volumesApi.update).toHaveBeenCalledWith("data", "custom", "db1", { description: "db data", config: { size: "10GB" } }, undefined));
   });
 });

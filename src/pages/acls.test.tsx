@@ -44,7 +44,7 @@ describe("AclsPage", () => {
     await user.type(screen.getByTestId("acl-desc"), "second web");
     await user.click(screen.getByTestId("acl-create-submit"));
     await waitFor(() =>
-      expect(networkExtrasApi.createAcl).toHaveBeenCalledWith({ name: "web2", description: "second web" })
+      expect(networkExtrasApi.createAcl).toHaveBeenCalledWith({ name: "web2", description: "second web" }, "default")
     );
   });
 
@@ -55,7 +55,7 @@ describe("AclsPage", () => {
     await screen.findByText("web");
     await user.click(screen.getByTestId("acl-delete-db"));
     await user.click(screen.getByTestId("confirm-confirm"));
-    await waitFor(() => expect(networkExtrasApi.deleteAcl).toHaveBeenCalledWith("db"));
+    await waitFor(() => expect(networkExtrasApi.deleteAcl).toHaveBeenCalledWith("db", undefined));
   });
 
   it("toggles a rule disabled via the state icon", async () => {
@@ -75,7 +75,7 @@ describe("AclsPage", () => {
         "web",
         expect.objectContaining({
           ingress: expect.arrayContaining([expect.objectContaining({ state: "disabled" })]),
-        })
+        }), undefined
       )
     );
   });
@@ -127,7 +127,7 @@ describe("AclsPage", () => {
           ingress: expect.arrayContaining([
             expect.objectContaining({ protocol: "tcp", source: "10.0.1.0/24", destination_port: "443" }),
           ]),
-        })
+        }), undefined
       )
     );
   });

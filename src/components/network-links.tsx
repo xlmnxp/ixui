@@ -99,21 +99,22 @@ export function NetworkLinksPanel({ network, kind, showTabs = true }: NetworkLin
 
   const isOvn = network?.type === "ovn";
   const name = network?.name ?? "";
+  const owner = network?.project;
 
   const refresh = useCallback(async () => {
     if (!name) return;
     setLoading(true);
     try {
       const [l, p] = await Promise.all([
-        networkExtrasApi.listLoadBalancers(name).catch(() => []),
-        isOvn ? networkExtrasApi.listPeers(name).catch(() => []) : Promise.resolve([]),
+        networkExtrasApi.listLoadBalancers(name, owner).catch(() => []),
+        isOvn ? networkExtrasApi.listPeers(name, owner).catch(() => []) : Promise.resolve([]),
       ]);
       setLbs(l);
       setPeers(p);
     } finally {
       setLoading(false);
     }
-  }, [name, isOvn]);
+  }, [name, isOvn, owner]);
 
   useEffect(() => {
     if (network) {
@@ -138,7 +139,7 @@ export function NetworkLinksPanel({ network, kind, showTabs = true }: NetworkLin
     }
     setBusy(true);
     try {
-      await networkExtrasApi.createLoadBalancer(name, body);
+      await networkExtrasApi.createLoadBalancer(name, body, owner);
       toast("success", `Load balancer ${body.listen_address} created`);
       setLbOpen(false);
       void refresh();
@@ -152,7 +153,7 @@ export function NetworkLinksPanel({ network, kind, showTabs = true }: NetworkLin
   const removeLb = async () => {
     if (!lbDelete) return;
     try {
-      await networkExtrasApi.deleteLoadBalancer(name, lbDelete.listen_address);
+      await networkExtrasApi.deleteLoadBalancer(name, lbDelete.listen_address, owner);
       toast("success", `Deleted load balancer ${lbDelete.listen_address}`);
       setLbDelete(null);
       void refresh();
@@ -168,7 +169,7 @@ export function NetworkLinksPanel({ network, kind, showTabs = true }: NetworkLin
     }
     setBusy(true);
     try {
-      await networkExtrasApi.createPeer(name, { name: peerName.trim(), target_project: peerProject.trim(), target_network: peerNetwork.trim() });
+      await networkExtrasApi.createPeer(name, { name: peerName.trim(), target_project: peerProject.trim(), target_network: peerNetwork.trim() }, owner);
       toast("success", `Peer ${peerName.trim()} created`);
       setPeerOpen(false);
       setPeerName("");
@@ -184,7 +185,7 @@ export function NetworkLinksPanel({ network, kind, showTabs = true }: NetworkLin
   const removePeer = async () => {
     if (!peerDelete) return;
     try {
-      await networkExtrasApi.deletePeer(name, peerDelete.name);
+      await networkExtrasApi.deletePeer(name, peerDelete.name, owner);
       toast("success", `Deleted peer ${peerDelete.name}`);
       setPeerDelete(null);
       void refresh();

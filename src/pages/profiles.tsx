@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import type { ReactNode } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { infraApi } from "../api";
 import type { Profile } from "../api/types";
@@ -15,6 +16,8 @@ import { Loading } from "../components/loading";
 import { PageBar } from "../components/page-bar";
 import type { BarState } from "../components/page-bar";
 import { toast } from "../components/toast";
+import { useTargetProject } from "../components/use-target-project";
+import { projectColumns, scopedKey, useProjectScope } from "../lib/project-scope";
 import { deleteEach } from "../lib/bulk-delete";
 
 interface ProfileFormState {
@@ -25,6 +28,7 @@ interface ProfileFormState {
   config: Record<string, string>;
   setConfig: (v: Record<string, string>) => void;
   nameEditable: boolean;
+  projectField?: ReactNode;
 }
 
 function profileSteps(f: ProfileFormState): Step[] {
@@ -35,6 +39,7 @@ function profileSteps(f: ProfileFormState): Step[] {
       invalid: f.name.trim() ? null : "Enter a profile name",
       content: (
         <div className="space-y-3">
+          {f.projectField}
           <Input label="Name" name="profile-name" placeholder="default" data-testid="profile-name" value={f.name} disabled={!f.nameEditable} onChange={(e) => f.setName(e.target.value)} />
           <Input label="Description" name="profile-description" placeholder="Optional" data-testid="profile-description" value={f.description} onChange={(e) => f.setDescription(e.target.value)} />
         </div>
@@ -67,6 +72,8 @@ function profileSteps(f: ProfileFormState): Step[] {
 }
 
 export function ProfilesPage({ registerBar }: { registerBar?: (bar: BarState | null) => void } = {}) {
+  const scope = useProjectScope();
+  const target = useTargetProject();
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [createOpen, setCreateOpen] = useState(false);
   const [editing, setEditing] = useState<Profile | null>(null);
@@ -96,7 +103,7 @@ export function ProfilesPage({ registerBar }: { registerBar?: (bar: BarState | n
   const create = async () => {
     setBusy(true);
     try {
-      await infraApi.createProfile({ name: name.trim(), description: description.trim(), config });
+      await infraApi.createProfile({ name: name.trim(), description: description.trim(), config }, target.project);
       toast("success", `Profile ${name.trim()} created`);
       setCreateOpen(false);
       setName("");
@@ -110,10 +117,10 @@ export function ProfilesPage({ registerBar }: { registerBar?: (bar: BarState | n
     }
   };
 
-  const openEdit = async (profileName: string) => {
+  const openEdit = async (profile: Profile) => {
     try {
-      const p = await infraApi.getProfile(profileName);
-      setEditing(p);
+      const p = await infraApi.getProfile(profile.name, profile.project);
+      setEditing({ ...p, project: profile.project });
       setDescription(p.description);
       setConfig(p.config);
     } catch (err) {
@@ -125,7 +132,7 @@ export function ProfilesPage({ registerBar }: { registerBar?: (bar: BarState | n
     if (!editing) return;
     setBusy(true);
     try {
-      await infraApi.updateProfile(editing.name, { description, config, devices: editing.devices });
+      await infraApi.updateProfile(editing.name, { description, config, devices: editing.devices }, editing.project);
       toast("success", `Profile ${editing.name} saved`);
       setEditing(null);
       refresh();
@@ -139,7 +146,7 @@ export function ProfilesPage({ registerBar }: { registerBar?: (bar: BarState | n
   const remove = async () => {
     if (!deleteTarget) return;
     try {
-      await infraApi.deleteProfile(deleteTarget.name);
+      await infraApi.deleteProfile(deleteTarget.name, deleteTarget.project);
       toast("success", `Profile ${deleteTarget.name} deleted`);
       setDeleteTarget(null);
       refresh();
@@ -151,7 +158,8 @@ export function ProfilesPage({ registerBar }: { registerBar?: (bar: BarState | n
   const removeMany = async () => {
     setDeletingMany(true);
     try {
-      const left = await deleteEach("profile", selectedKeys, (key) => infraApi.deleteProfile(key));
+      const targets = new Map(profiles.map((o) => [scopedKey(o), o]));
+      const left = await deleteEach("profile", selectedKeys.filter((key) => targets.has(key)), (key) => infraApi.deleteProfile(targets.get(key)!.name, targets.get(key)!.project));
       setSelectedKeys(left);
       refresh();
     } finally {
@@ -161,13 +169,14 @@ export function ProfilesPage({ registerBar }: { registerBar?: (bar: BarState | n
   };
 
   const columns: Column<Profile>[] = [
+    ...projectColumns<Profile>(scope),
     { key: "name", header: "Name", sortValue: (p) => p.name, render: (p) => <span className="font-medium">{p.name}</span> },
     { key: "description", header: "Description", render: (p) => p.description || "—" },
     {
       key: "actions", header: "", align: "right",
       render: (p) => (
         <div className="flex justify-end gap-1">
-          <Button size="sm" variant="ghost" data-testid={`profile-edit-${p.name}`} onClick={() => openEdit(p.name)}><Pencil size={14} /> Edit</Button>
+          <Button size="sm" variant="ghost" data-testid={`profile-edit-${p.name}`} onClick={() => openEdit(p)}><Pencil size={14} /> Edit</Button>
           <Button size="sm" variant="ghost" data-testid={`profile-delete-${p.name}`} onClick={() => setDeleteTarget(p)}><Trash2 size={14} /> Delete</Button>
         </div>
       ),
@@ -196,7 +205,7 @@ export function ProfilesPage({ registerBar }: { registerBar?: (bar: BarState | n
       ) : profiles.length === 0 ? (
         <EmptyState title="No profiles" />
       ) : (
-        <Table persistKey="profiles" columns={columns} rows={profiles} rowKey={(p) => p.name} selectedKeys={selectedKeys} onSelectionChange={setSelectedKeys} />
+        <Table persistKey="profiles" columns={columns} rows={profiles} rowKey={scopedKey} selectedKeys={selectedKeys} onSelectionChange={setSelectedKeys} />
       )}
 
       <StepDialog
@@ -209,13 +218,13 @@ export function ProfilesPage({ registerBar }: { registerBar?: (bar: BarState | n
         wide
         dirty={name.trim() !== "" || description.trim() !== "" || Object.keys(config).length > 0}
         onSubmit={create}
-        steps={profileSteps({ name, setName, description, setDescription, config, setConfig, nameEditable: true })}
+        steps={profileSteps({ name, setName, description, setDescription, config, setConfig, nameEditable: true, projectField: target.field })}
       />
 
       <StepDialog
         open={editing !== null}
         onClose={() => setEditing(null)}
-        title={`Edit profile ${editing?.name ?? ""}`}
+        title={`Edit profile ${editing?.name ?? ""}${scope.inProject(editing?.project)}`}
         submitLabel="Save"
         busy={busy}
         wide
@@ -233,7 +242,7 @@ export function ProfilesPage({ registerBar }: { registerBar?: (bar: BarState | n
       <ConfirmDialog
         open={deleteTarget !== null}
         title="Delete profile"
-        body={`Delete profile ${deleteTarget?.name}? Instances using it will be affected.`}
+        body={`Delete profile ${deleteTarget?.name}${scope.inProject(deleteTarget?.project)}? Instances using it will be affected.`}
         confirmLabel="Delete"
         tone="danger"
         onConfirm={remove}

@@ -53,7 +53,8 @@ export function ProjectOverview() {
           min={12}
           left={<VerticalTabs tabs={TABS} active={tab} onChange={setTab} />}
           right={
-            <div className="h-full overflow-auto">
+            // Remount on a project switch: lists reload and no dialog keeps pointing at the old project.
+            <div key={project} className="h-full overflow-auto">
               {tab === "instances" && <InstancesPage onCreate={openCreate} registerBar={setTabBar} />}
               {tab === "images" && <ImagesPage registerBar={setTabBar} />}
               {tab === "profiles" && <ProfilesPage registerBar={setTabBar} />}

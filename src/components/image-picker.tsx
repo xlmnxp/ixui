@@ -27,6 +27,8 @@ export interface PickedImage {
 }
 
 export interface ImagePickerProps {
+  /** Project whose images can be reused; defaults to the selected one. */
+  project?: string;
   type: "container" | "virtual-machine";
   cloudInitEnabled: boolean;
   /** Currently selected image, owned by the caller so it survives step changes. */
@@ -127,7 +129,7 @@ const DISPLAY_NAMES: Record<string, string> = {
   nixos: "NixOS",
 };
 
-export function ImagePicker({ type, cloudInitEnabled, value = null, onSelect, allowPull = true }: ImagePickerProps) {
+export function ImagePicker({ type, cloudInitEnabled, value = null, onSelect, allowPull = true, project }: ImagePickerProps) {
   const [tab, setTab] = useState<"distro" | "oci">("distro");
   const [search, setSearch] = useState("");
   const [catalog, setCatalog] = useState<SimplestreamsCatalog | null>(null);
@@ -146,10 +148,10 @@ export function ImagePicker({ type, cloudInitEnabled, value = null, onSelect, al
 
   const loadLocalImages = useCallback(() => {
     void infraApi
-      .listImages()
+      .listImages(project)
       .then(setLocalImages)
       .catch(() => {});
-  }, []);
+  }, [project]);
 
   const loadCatalogFor = useCallback(async (server: string) => {
     setCatalogLoading(true);
@@ -246,11 +248,11 @@ export function ImagePicker({ type, cloudInitEnabled, value = null, onSelect, al
   const pull = async () => {
     setBusy(true);
     try {
-      await infraApi.pullImage({ alias: pullAlias.trim(), server: pullServer.trim() });
+      await infraApi.pullImage({ alias: pullAlias.trim(), server: pullServer.trim() }, project);
       toast("success", `Pulling ${pullAlias.trim()}`);
       setPullOpen(false);
       setPullAlias("");
-      const imgs = await infraApi.listImages();
+      const imgs = await infraApi.listImages(project);
       setLocalImages(imgs);
     } catch (err) {
       toast("danger", err instanceof Error ? err.message : "Pull failed");
