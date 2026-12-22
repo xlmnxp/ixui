@@ -1,5 +1,11 @@
 # Changelog
 
+## 26.12.1-alpha (2026-12-22)
+
+### Bug fixes
+
+- prevent false success messages and accidental data loss (36b1739)
+
 ## 26.12.0-alpha (2026-12-06)
 
 ### Bug fixes
